@@ -2,123 +2,77 @@
 import type { TaskDto } from '@alconst/shared'
 import { isOpenTask } from '@alconst/shared'
 
-/** Un task într-o listă: bifă rapidă de finalizare, titlu, client, responsabil și termen. */
+/** O activitate într-o listă: bifă, denumire, un rând de detalii și termenul. */
 const props = defineProps<{
   task: TaskDto
   today: string
   /** Ascunde numele clientului (în pagina unui client este redundant). */
   hideClient?: boolean
+  /** Ascunde termenul când este deja spus de titlul grupului sau de ziua aleasă. */
+  hideDue?: boolean
   busy?: boolean
 }>()
 
-defineEmits<{ open: [], toggle: [], changed: [] }>()
+defineEmits<{ open: [], toggle: [] }>()
+
+const { user } = useAuth()
 
 const open = computed(() => isOpenTask(props.task.status))
 const due = computed(() => taskDueInfo(props.task, props.today))
-const timeRange = computed(() => formatTimeRange(props.task.startTime, props.task.endTime))
-const period = computed(() => taskPeriodLabel(props.task))
+const clientFirst = computed(() => props.task.kind === 'VISIT' && props.task.client !== null && !props.hideClient)
+const heading = computed(() => (clientFirst.value ? props.task.client!.name : props.task.title))
+
+/** Un singur rând, doar cu ce nu se știe deja: responsabilul apare numai dacă este altcineva. */
+const details = computed(() => {
+  const { task } = props
+  return [
+    formatTimeRange(task.startTime, task.endTime),
+    clientFirst.value && !isPlainVisit(task) ? task.title : null,
+    !clientFirst.value && !props.hideClient ? task.client?.name : null,
+    task.location?.name,
+    task.assignee?.id === user.value?.id ? null : task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : 'Fără responsabil',
+    open.value && task.obligation && props.hideClient ? taskPeriodLabel(task) : null
+  ].filter(Boolean).join(', ')
+})
+
+const note = computed(() => {
+  const { task } = props
+  if (task.status === 'CANCELLED') return { text: 'Anulată', tone: 'text-muted', icon: 'i-lucide-ban' }
+  if (task.status === 'DONE') {
+    return task.kind === 'VISIT' && !task.sheetsCompleted
+      ? { text: 'Fișe de confirmat', tone: 'text-warning', icon: 'i-lucide-clipboard-x' }
+      : null
+  }
+  if (task.priority === 'HIGH') return { text: 'Prioritate ridicată', tone: 'text-error', icon: 'i-lucide-chevrons-up' }
+  if (task.isCover) return { text: 'În locul unui coleg', tone: 'text-warning', icon: 'i-lucide-arrow-left-right' }
+  if (task.kind === 'VISIT' && task.clientConfirmed) return { text: 'Confirmat cu clientul', tone: 'text-success', icon: 'i-lucide-phone-call' }
+  if (task.status === 'IN_PROGRESS') return { text: 'În lucru', tone: 'text-primary', icon: 'i-lucide-loader' }
+  return null
+})
 </script>
 
 <template>
-  <div class="flex items-start gap-3 px-4 py-3 sm:px-5">
-    <button
-      type="button"
-      class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors"
-      :class="task.status === 'DONE'
-        ? 'border-success bg-success text-inverted'
-        : task.status === 'CANCELLED'
-          ? 'border-default bg-elevated text-dimmed'
-          : 'border-accented text-transparent hover:border-success hover:text-success'"
-      :disabled="busy || task.status === 'CANCELLED'"
-      :aria-label="open ? `Marchează „${task.title}” ca finalizat` : `Redeschide „${task.title}”`"
-      @click="$emit('toggle')"
-    >
-      <UIcon :name="task.status === 'CANCELLED' ? 'i-lucide-x' : 'i-lucide-check'" class="size-4" />
-    </button>
-
-    <div class="min-w-0 flex-1">
-      <button type="button" class="block w-full text-left" @click="$emit('open')">
-        <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span class="font-medium" :class="open ? 'text-highlighted' : 'text-muted line-through'">{{ task.title }}</span>
-          <UBadge
-            v-if="task.kind === 'VISIT'"
-            :label="TASK_KIND_LABELS.VISIT"
-            :icon="TASK_KIND_ICONS.VISIT"
-            color="primary"
-            variant="subtle"
-            size="sm"
-          />
-          <UBadge
-            v-if="task.priority === 'HIGH' && open"
-            label="Prioritate ridicată"
-            color="error"
-            variant="subtle"
-            size="sm"
-          />
-          <UBadge
-            v-if="task.status === 'IN_PROGRESS'"
-            :label="TASK_STATUS_LABELS.IN_PROGRESS"
-            color="info"
-            variant="subtle"
-            size="sm"
-          />
-          <UBadge
-            v-if="task.isCover"
-            label="Înlocuire"
-            icon="i-lucide-arrow-left-right"
-            color="warning"
-            variant="subtle"
-            size="sm"
-            title="Cel care face această activitate nu este responsabilul clientului"
-          />
-          <UBadge
-            v-if="task.kind === 'VISIT' && task.status === 'DONE'"
-            :label="task.sheetsCompleted ? 'Fișe completate' : 'Fișe neconfirmate'"
-            :icon="task.sheetsCompleted ? 'i-lucide-clipboard-check' : 'i-lucide-clipboard-x'"
-            :color="task.sheetsCompleted ? 'success' : 'warning'"
-            variant="subtle"
-            size="sm"
-          />
-          <UBadge
-            v-if="task.status === 'CANCELLED'"
-            :label="TASK_STATUS_LABELS.CANCELLED"
-            color="neutral"
-            variant="subtle"
-            size="sm"
-          />
-        </p>
-        <p class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted">
-          <span v-if="timeRange" class="inline-flex items-center gap-1 font-medium text-default">
-            <UIcon name="i-lucide-clock" class="size-3.5" />{{ timeRange }}
-          </span>
-          <span v-if="task.client && !hideClient" class="inline-flex max-w-full min-w-0 items-center gap-1">
-            <UIcon name="i-lucide-building-2" class="size-3.5 shrink-0" /><span class="truncate">{{ task.client.name }}</span>
-          </span>
-          <span v-if="task.location" class="inline-flex items-center gap-1">
-            <UIcon name="i-lucide-map-pin" class="size-3.5" />{{ task.location.name }}
-          </span>
-          <span class="inline-flex items-center gap-1">
-            <UIcon name="i-lucide-user-round" class="size-3.5" />{{ task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : 'Fără responsabil' }}
-          </span>
-          <span
-            v-if="task.obligation"
-            class="inline-flex items-center gap-1"
-            :title="period ? 'Poate fi făcută oricând în această perioadă' : 'Face parte dintr-o activitate recurentă'"
-          >
-            <UIcon name="i-lucide-repeat" class="size-3.5" />{{ period ?? 'Recurent' }}
-          </span>
-        </p>
-      </button>
-      <div class="mt-1.5 empty:hidden">
-        <TasksClientConfirm :task="task" @changed="$emit('changed')" />
-      </div>
-    </div>
-
-    <UBadge
-      :label="due.label"
-      :color="due.color"
-      :variant="due.overdue ? 'solid' : 'subtle'"
-      class="mt-0.5 shrink-0"
+  <div class="flex items-center gap-3.5 px-4 transition-colors active:bg-elevated/60">
+    <TasksTaskCheck
+      :task="task"
+      :overdue="due.overdue"
+      :busy="busy"
+      @toggle="$emit('toggle')"
     />
+
+    <button type="button" class="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 text-left" @click="$emit('open')">
+      <span class="min-w-0 flex-1">
+        <span class="block break-words font-display text-lg font-semibold leading-snug" :class="open ? 'text-highlighted' : 'text-muted'">{{ heading }}</span>
+        <span v-if="details" class="block truncate text-muted tabular-nums">{{ details }}</span>
+        <span v-if="note" class="mt-0.5 flex items-center gap-1.5 text-sm font-medium" :class="note.tone">
+          <UIcon :name="note.icon" class="size-4 shrink-0" />{{ note.text }}
+        </span>
+      </span>
+      <span
+        v-if="!hideDue"
+        class="shrink-0 text-right text-sm"
+        :class="due.overdue ? 'font-semibold text-error' : due.color === 'warning' ? 'font-semibold text-warning' : 'text-muted'"
+      >{{ due.label }}</span>
+    </button>
   </div>
 </template>

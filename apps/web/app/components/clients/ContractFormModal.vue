@@ -169,10 +169,12 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     <template #body>
       <UForm
         ref="form"
+        novalidate
         :schema="schema"
         :state="state"
         class="space-y-5"
         @submit="onSubmit"
+        @error="scrollToFirstError()"
       >
         <FormError :message="errorMessage" />
 
@@ -213,7 +215,12 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
                 <UFormField label="Serviciu" :name="`fees.${index}.serviceId`" class="sm:col-span-4">
                   <USelect v-model="fee.serviceId" :items="serviceItems(fee.serviceId)" class="w-full" />
                 </UFormField>
-                <UFormField label="Descriere" :name="`fees.${index}.description`" class="sm:col-span-8">
+                <UFormField
+                  label="Descriere"
+                  :name="`fees.${index}.description`"
+                  :required="fee.serviceId === NO_SERVICE"
+                  class="sm:col-span-8"
+                >
                   <UInput v-model="fee.description" placeholder="ex. Abonament lunar, verificare trimestrială" class="w-full" />
                 </UFormField>
                 <UFormField

@@ -7,12 +7,17 @@ const list = useTemplateRef('list')
 
 // Linkurile din notificări (`?task=<id>`), acțiunile rapide (`?nou=1`, `?nou=deplasare`)
 // și avertizarea de pe pagina principală (`?filtru=fise`).
-onMounted(() => {
+// Butonul „+” poate fi apăsat și când pagina este deja deschisă, de aceea adresa este urmărită.
+function handleQuery() {
   const { task, nou, filtru } = route.query
   if (typeof task === 'string') list.value?.openById(task)
   else if (nou !== undefined) list.value?.openCreate(nou === 'deplasare' ? 'VISIT' : 'GENERAL')
   if (filtru === 'fise') list.value?.showMissingSheets()
   if (task !== undefined || nou !== undefined || filtru !== undefined) router.replace({ query: {} })
+}
+onMounted(handleQuery)
+watch(() => route.query, () => {
+  if (route.path === '/task-uri') handleQuery()
 })
 </script>
 
@@ -27,20 +32,15 @@ onMounted(() => {
             variant="outline"
             icon="i-lucide-calendar-days"
             label="Calendar"
-            class="hidden sm:inline-flex"
+            class="hidden lg:inline-flex"
           />
           <UButton
             icon="i-lucide-plus"
             label="Adaugă activitate"
-            class="hidden sm:inline-flex"
+            class="hidden lg:inline-flex"
             @click="list?.openCreate()"
           />
-          <UButton
-            icon="i-lucide-plus"
-            aria-label="Adaugă activitate"
-            class="sm:hidden"
-            @click="list?.openCreate()"
-          />
+          <NotificationBell />
         </template>
       </UDashboardNavbar>
     </template>

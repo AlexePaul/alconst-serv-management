@@ -54,6 +54,27 @@ const skippedLabel = computed(() => {
   return one ? 'Este făcut și acela – marchează-l ca finalizat' : 'Sunt făcute și acelea – marchează-le ca finalizate'
 })
 
+/** Bifa pusă din greșeală: activitățile redevin de făcut. */
+async function undo(targets: TaskDto[], previousHeadcount?: number) {
+  try {
+    for (const target of targets) {
+      await api(`/tasks/${target.id}`, {
+        method: 'PATCH',
+        body: {
+          status: target.status,
+          // Totul revine la ce era: și bifa de fișe, și numărul de angajați notat acum.
+          ...(target.kind === 'VISIT' ? { sheetsCompleted: target.sheetsCompleted } : {}),
+          ...(previousHeadcount !== undefined && target === targets[targets.length - 1] ? { clientEmployeeCount: previousHeadcount } : {})
+        }
+      })
+    }
+    toast.add({ title: 'Bifa a fost anulată', color: 'neutral', icon: 'i-lucide-undo-2' })
+  } catch (error) {
+    toast.add({ title: 'Operațiunea nu a reușit', description: apiErrorMessage(error), color: 'error', icon: 'i-lucide-circle-alert' })
+  }
+  emit('done')
+}
+
 async function finish(sheetsCompleted?: boolean) {
   const current = props.task
   if (!current || headcountError.value) return
@@ -61,6 +82,8 @@ async function finish(sheetsCompleted?: boolean) {
   loading.value = sheetsCompleted === undefined ? 'plain' : sheetsCompleted ? 'with' : 'without'
   // Întâi cele rămase din urmă, apoi task-ul curent; fiecare apare separat în istoricul lui.
   const targets = includeSkipped.value ? [...props.skipped, current] : [current]
+  const known = current.client?.employeeCount
+  const previousHeadcount = reported !== undefined && typeof known === 'number' && known !== reported ? known : undefined
   let finished = 0
   try {
     for (const target of targets) {
@@ -84,7 +107,9 @@ async function finish(sheetsCompleted?: boolean) {
       title: isVisit.value ? 'Deplasare făcută' : 'Activitate făcută',
       description: details || current.title,
       color: 'success',
-      icon: 'i-lucide-check'
+      icon: 'i-lucide-check',
+      duration: 7000,
+      actions: [{ label: 'Anulează', color: 'neutral', variant: 'outline', onClick: () => { undo(targets, previousHeadcount) } }]
     })
     open.value = false
     emit('done')
@@ -102,7 +127,7 @@ async function finish(sheetsCompleted?: boolean) {
   <UModal
     v-model:open="open"
     :title="isVisit ? 'Ai făcut deplasarea?' : 'Ai făcut activitatea?'"
-    :description="task ? [task.title, task.client?.name, taskPeriodLabel(task) ?? formatDate(task.dueDate)].filter(Boolean).join(' · ') : undefined"
+    :description="task ? [isPlainVisit(task) ? null : task.title, task.client?.name, taskPeriodLabel(task) ?? formatDate(task.dueDate)].filter(Boolean).join(', ') : undefined"
     :dismissible="loading === null"
   >
     <template #body>
@@ -138,24 +163,29 @@ async function finish(sheetsCompleted?: boolean) {
       </UFormField>
 
       <template v-if="isVisit">
-        <p class="text-sm text-default">
+        <p class="text-base font-semibold text-highlighted">
           Au fost completate fișele{{ skipped.length > 0 && includeSkipped ? '' : ' la această deplasare' }}?
         </p>
-        <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <UButton
-            color="neutral"
-            variant="outline"
-            label="Nu încă – finalizează fără fișe"
-            :loading="loading === 'without'"
-            :disabled="loading !== null && loading !== 'without'"
-            @click="finish(false)"
-          />
+        <div class="mt-4 flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
           <UButton
             icon="i-lucide-clipboard-check"
             label="Da, fișele sunt completate"
+            color="success"
+            size="xl"
+            class="justify-center max-sm:py-3.5"
             :loading="loading === 'with'"
             :disabled="loading !== null && loading !== 'with'"
             @click="finish(true)"
+          />
+          <UButton
+            color="neutral"
+            variant="outline"
+            label="Nu încă, le confirm mai târziu"
+            size="xl"
+            class="justify-center max-sm:py-3.5"
+            :loading="loading === 'without'"
+            :disabled="loading !== null && loading !== 'without'"
+            @click="finish(false)"
           />
         </div>
       </template>

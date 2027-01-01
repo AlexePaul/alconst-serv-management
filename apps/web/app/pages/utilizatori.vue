@@ -117,11 +117,15 @@ function rowActions(user: UserDto): DropdownMenuItem[][] {
 }
 
 // Acțiunea rapidă „Adaugă utilizator” de pe pagina principală deschide direct formularul.
-onMounted(() => {
+function handleQuery() {
   if (route.query.nou !== undefined) {
     openCreate()
     router.replace({ query: {} })
   }
+}
+onMounted(handleQuery)
+watch(() => route.query, () => {
+  if (route.path === '/utilizatori') handleQuery()
 })
 
 const columns: TableColumn<UserDto>[] = [
@@ -158,7 +162,7 @@ const columns: TableColumn<UserDto>[] = [
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Caută după nume sau email"
+            placeholder="Caută nume sau email"
             aria-label="Caută utilizatori"
             class="w-full sm:w-72"
           />

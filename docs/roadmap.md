@@ -5,7 +5,7 @@ Aplicația se construiește incremental. Fiecare etapă livrează funcționalit�
 
 ## Unde suntem acum
 
-_Actualizat: 11 noiembrie 2026 · ramura `release/stage`._
+_Actualizat: 22 noiembrie 2026 · ramura `release/stage`._
 
 **Pe scurt:** aplicația este gata de testat de către oameni. Ce lipsește pentru lansarea pe stage
 nu mai este cod, ci configurarea infrastructurii (lista „De făcut de Alex” de mai jos).
@@ -70,6 +70,83 @@ Scop: cineva fără experiență tehnică să poată folosi aplicația din prima
 - [x] Confirmarea cu clientul, manuală: sub fiecare deplasare, butonul „Am confirmat cu
       clientul”; confirmarea se șterge dacă data, ora sau clientul se schimbă
 
+### Aplicația pe telefon și verificarea completă (22 noiembrie 2026) ✅
+
+Angajații folosesc aplicația mai ales de pe telefon.
+
+- [x] Instalarea pe ecranul principal explicată în aplicație: card pe pagina principală, cu pașii
+      pentru iPhone (Safari → Partajează → Adaugă pe ecranul principal) și buton direct pe Android
+- [x] Notificări pe telefon (Web Push), pornite din „Contul meu” sau de pe pagina principală, cu
+      notificare de probă; dezabonare automată la deconectare
+- [x] Numărul de necitite pe iconița aplicației; scurtături la apăsarea lungă pe iconiță (Android)
+- [x] Actualizări fără pierderi: versiunea nouă se instalează la schimbarea paginii, nu în mijlocul
+      unui formular; verificare din oră în oră
+- [x] Bandă de avertizare fără internet; datele se reîncarcă singure la revenirea în aplicație
+- [x] Bife mai mari, ușor de atins cu degetul; iconițele din text afișate corect
+- [x] Parcurgere completă pe telefon (iPhone și Android emulate), ca angajat și ca administrator,
+      cu reparații:
+  - butonul „Înapoi” al telefonului închide fereastra deschisă, nu părăsește pagina;
+  - butoanele de salvare rămân vizibile jos în formularele lungi, iar la o eroare pagina se
+    derulează singură la câmpul greșit (și deschide „Mai multe detalii”, dacă e acolo);
+  - câmpuri și butoane mai mari pe ecranele tactile; mesajele apar jos, deasupra barei de navigare;
+  - „Anulează” imediat după bifarea unei activități;
+  - la deplasări, primul rând este clientul, nu cuvântul „Deplasare”;
+  - paginile nu mai fug în lateral la clienții cu nume lungi (Documente, Calendar);
+  - filele clientului: Activități și Documente primele, fila aleasă rămâne în adresă;
+  - căutarea cu mai multe cuvinte („fabrica sanatate”) găsește rezultatele;
+  - activitățile recurente ale unui client arhivat apar „Suspendate”;
+  - mesajele de eroare spun ce anume e greșit, fără bulele în engleză ale browserului;
+  - cu parolă temporară, meniul este ascuns până la schimbarea ei;
+  - frecvențele „La 2 luni” și „La 4 luni” în formularul de client.
+- [x] Verificare de tip QA a regulilor de business, cu reparații:
+  - fostul responsabil al unui client predat nu mai vede și nu mai schimbă activitățile lui;
+  - schimbarea responsabililor mută și activitățile celui scos;
+  - colegul care înlocuiește la o deplasare nu mai poate schimba clientul, programul sau da
+    deplasarea altcuiva;
+  - activitatea recurentă dată unui coleg îl anunță;
+  - mutarea orei din activitatea recurentă șterge confirmarea cu clientul;
+  - punctele de lucru arhivate nu mai pot fi alese;
+  - câmpurile obligatorii trimise goale primesc un mesaj clar în loc de „eroare neașteptată”;
+  - rezumatul zilnic pe email nu mai numără de două ori;
+  - venitul lunar estimat ia în calcul doar contractele în vigoare;
+  - mesaje de validare în română peste tot.
+
+De verificat pe telefoane reale, pe stage: instalarea și notificările pe iPhone (iOS 16.4+) și pe
+Android; în emulare au fost verificate afișarea notificării, linkul ei și instrucțiunile.
+
+### Aplicație de teren (ianuarie 2027) ✅
+
+Scop: cine pleacă pe teren să nu aibă nevoie de formular ca să afle unde merge și să bifeze.
+
+- [x] Pagina „Azi”: traseul zilei în ordinea orelor; oprirea curentă are „Sună”, „Navighează” și
+      „Am făcut deplasarea”
+- [x] Fișa activității: se deschide la atingere, cu apel, navigare, confirmare și mutarea zilei;
+      formularul complet rămâne la „Modifică”
+- [x] Butonul „+” din bara de jos: deplasare, altă activitate, client, coleg
+- [x] Deplasare nouă din trei câmpuri (client, zi, oră); restul la „Mai multe detalii”
+- [x] Client nou din CUI: denumirea, adresa și nr. de la Registrul Comerțului vin de la ANAF
+- [x] Activitate recurentă din trei câmpuri; restul la „Mai multe detalii”
+- [x] Culorile semnalizării de securitate, cu un singur înțeles: roșu restant, galben atenție,
+      bleumarin de făcut, verde făcut
+- [x] Ecran de pornire pe iPhone și Android, ferestre care urcă de jos, „trage pentru actualizare”,
+      capturi în fereastra de instalare de pe Android
+
+Verificare independentă a întregii ramuri (1 ianuarie 2027), cu reparații:
+
+- formularul unei activități nu mai salvează peste alta deschisă între timp dintr-o notificare;
+- la resetarea parolei, telefonul nu mai primește notificări;
+- schimbarea responsabililor îi anunță pe cei implicați; un client rămas fără responsabili nu
+  mai lasă activitățile la cel scos;
+- venitul lunar estimat numără aceleași contracte pe pagina clientului și pe pagina principală;
+- notificările de dimineață nu mai anunță ce a fost deja făcut sau termenul de ieri;
+- „Anulează” după o bifă readuce și fișele, și numărul de angajați;
+- „Mută ziua” cere apăsarea pe „Mută”; butonul „Înapoi” închide fereastra și pe primul ecran;
+- preluarea unui client poate fi cerută doar după o deplasare făcută acolo.
+
+Întrebările de business rămase sunt în chestionarul trimis firmei.
+
+„Navighează” deschide aplicația de hărți a telefonului cu adresa clientului, doar la apăsare.
+
 ### Amânat: confirmarea deplasărilor prin email
 
 Hotărât pe 12 noiembrie 2026: deocamdată confirmarea rămâne manuală (angajatul vorbește cu
@@ -92,7 +169,7 @@ email care verifică linkurile să nu confirme singure) și limită de încercă
 
 1. Corecturi din observațiile testerilor.
 2. Documentele generate (Etapa 4, partea a doua) – după primirea exemplelor DOCX anonimizate.
-3. Restul stabilizării: retenția datelor, întărirea CSP, monitorizare externă, Web Push.
+3. Restul stabilizării: retenția datelor, întărirea CSP, monitorizare externă.
 4. Crearea ramurii `release/prod` și lansarea în producție, cu aprobarea ta.
 
 ## Etapa 1 – Foundation ✅
@@ -171,9 +248,9 @@ Completări după discuțiile din noiembrie 2026:
 - [x] Apariții sărite: la bifarea unei deplasări, aplicația întreabă dacă și cea rămasă nebifată
       din perioada anterioară este făcută și le finalizează împreună
 
-Amânat: **Web Push**. Necesită un service worker propriu, chei VAPID și stocarea abonamentelor,
-iar pe iPhone funcționează doar pentru aplicația instalată pe ecranul principal. Notificările din
-aplicație și emailul acoperă nevoia de bază; Web Push se adaugă în etapa de stabilizare.
+- [x] **Web Push** (noiembrie 2026): notificări pe telefon pentru evenimente (imediat) și
+      reamintiri (între 7 și 21), numărul de necitite pe iconiță; pe iPhone, după instalarea
+      aplicației pe ecranul principal.
 
 ## Etapa 4 – Documente
 
@@ -236,7 +313,7 @@ permite deja modelul de date pentru ele este descris în [arhitectura.md](arhite
 | Fonturile din documente nu există în browser/pe server                          | Mediu  | Fonturi înlocuitoare servite local; aceleași fonturi instalate în imaginea worker-ului                                 |
 | Prisma 8 schimbă modelul de lucru                                               | Mic    | Rămânem pe 7.x stabil; evaluare după lansarea finală                                                                   |
 | Ecosistem foarte nou (NestJS 12, BullMQ 6, Nuxt 4)                              | Mic    | Versiuni fixate în lockfile, teste automate, actualizări controlate                                                    |
-| Web Push pe iOS funcționează doar pentru PWA instalată, cu permisiune explicită | Mediu  | Emailul și notificările din aplicație rămân canalele de bază                                                           |
+| Web Push pe iOS funcționează doar pentru PWA instalată, cu permisiune explicită | Mediu  | Aplicația explică instalarea pas cu pas; emailul și notificările din aplicație rămân canale de rezervă                 |
 | Stocarea fișierelor                                                             | Mic    | Amazon S3 (bucket privat, versionare), accesat prin rol IAM de pe instanța EC2                                         |
 | Un singur server = un singur punct de eșec                                      | Mediu  | Backup în afara serverului + procedură de restaurare (Etapa 5)                                                         |
 

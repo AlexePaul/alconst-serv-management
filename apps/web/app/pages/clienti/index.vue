@@ -71,11 +71,15 @@ async function onCreated(client: ClientDto) {
 }
 
 // Acțiunea rapidă „Adaugă client” de pe pagina principală deschide direct formularul.
-onMounted(() => {
+function handleQuery() {
   if (route.query.nou !== undefined) {
     formOpen.value = true
     router.replace({ query: {} })
   }
+}
+onMounted(handleQuery)
+watch(() => route.query, () => {
+  if (route.path === '/clienti') handleQuery()
 })
 
 function openClient(_event: Event, row: TableRow<ClientListItemDto>) {
@@ -99,15 +103,10 @@ const columns = computed<TableColumn<ClientListItemDto>[]>(() => [
           <UButton
             icon="i-lucide-plus"
             label="Adaugă client"
-            class="hidden sm:inline-flex"
+            class="hidden lg:inline-flex"
             @click="formOpen = true"
           />
-          <UButton
-            icon="i-lucide-plus"
-            aria-label="Adaugă client"
-            class="sm:hidden"
-            @click="formOpen = true"
-          />
+          <NotificationBell />
         </template>
       </UDashboardNavbar>
 
@@ -116,7 +115,7 @@ const columns = computed<TableColumn<ClientListItemDto>[]>(() => [
           <UInput
             v-model="search"
             icon="i-lucide-search"
-            placeholder="Caută după denumire, CUI sau contact"
+            placeholder="Caută client sau CUI"
             aria-label="Caută clienți"
             class="w-full sm:w-80"
           />
@@ -172,7 +171,7 @@ const columns = computed<TableColumn<ClientListItemDto>[]>(() => [
           :data="clients"
           :columns="columns"
           :loading="loadStatus === 'pending'"
-          class="hidden md:block"
+          class="hidden rounded-xl bg-default md:block"
           :ui="{ td: 'align-middle', tr: 'cursor-pointer' }"
           @select="openClient"
         >
@@ -206,29 +205,25 @@ const columns = computed<TableColumn<ClientListItemDto>[]>(() => [
           </template>
         </UTable>
 
-        <!-- Mobil: listă de carduri -->
-        <ul class="space-y-3 md:hidden">
-          <li v-for="client in clients" :key="client.id">
-            <NuxtLink
-              :to="`/clienti/${client.id}`"
-              class="flex items-center gap-3 rounded-lg border border-default bg-default p-4 active:bg-elevated"
-            >
-              <div class="min-w-0 flex-1">
-                <p class="truncate font-medium text-highlighted">
-                  {{ client.name }}
-                </p>
-                <p class="truncate text-sm text-muted">
-                  CUI {{ client.cui }}<template v-if="client.contactPerson">
-                    · {{ client.contactPerson }}
-                  </template>
-                </p>
-                <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                  <StatusBadge :active="client.isActive" inactive-label="Arhivat" />
-                  <span v-if="client.employeeCount !== null">{{ countLabel(client.employeeCount, 'angajat', 'angajați') }}</span>
-                </div>
-              </div>
-              <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
+        <!-- Mobil: agendă; apelul pornește direct din listă -->
+        <ul class="-mx-4 divide-y divide-default bg-default sm:mx-0 sm:rounded-xl md:hidden">
+          <li v-for="client in clients" :key="client.id" class="flex items-stretch">
+            <NuxtLink :to="`/clienti/${client.id}`" class="min-w-0 flex-1 py-3 pl-4 active:bg-elevated">
+              <span class="block truncate font-display text-xl font-bold text-highlighted">{{ client.name }}</span>
+              <span class="block truncate text-muted">
+                {{ [client.isActive ? null : 'Arhivat', client.contactPerson, client.employeeCount === null ? null : countLabel(client.employeeCount, 'angajat', 'angajați')].filter(Boolean).join(', ') || `CUI ${client.cui}` }}
+              </span>
             </NuxtLink>
+            <a
+              v-if="phoneHref(client.phone)"
+              :href="phoneHref(client.phone)!"
+              class="flex w-16 shrink-0 items-center justify-center text-primary"
+              :aria-label="`Sună la ${client.name}`"
+            >
+              <span class="flex size-11 items-center justify-center rounded-full bg-primary/10">
+                <UIcon name="i-lucide-phone" class="size-5" />
+              </span>
+            </a>
           </li>
         </ul>
 

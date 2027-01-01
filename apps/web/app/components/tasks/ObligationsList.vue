@@ -20,25 +20,25 @@ const toast = useToast()
 const PAGE_SIZE = 25
 const today = todayLocal()
 
-/** Frecvența, cu lunile în care cade atunci când sunt fixe: „la 3 luni · ian., apr., iul., oct.”. */
+/** Frecvența, cu lunile în care cade atunci când sunt fixe: „la 3 luni, ian., apr., iul., oct.”. */
 function frequencyLabel(obligation: ObligationDto): string {
   const months = recurrenceMonths(obligation.recurrenceUnit, obligation.recurrenceInterval, obligation.startDate)
   return [formatRecurrence(obligation.recurrenceUnit, obligation.recurrenceInterval), months ? formatMonthList(months) : null]
     .filter(Boolean)
-    .join(' · ')
+    .join(', ')
 }
 
 /** Următoarea dată este restantă abia după ce s-a încheiat și perioada ei (la termenele flexibile). */
 function isLate(obligation: ObligationDto): boolean {
   const next = obligation.nextDueDate
-  if (!next || next >= today) return false
+  if (!next || next >= today || obligation.clientArchived) return false
   const period = obligation.dueWithinPeriod ? occurrencePeriod(obligation.recurrenceUnit, next) : null
   return !period || period.end < today
 }
 
 const search = ref('')
 const debouncedSearch = useDebounced(search)
-const status = ref<'all' | 'active' | 'inactive'>('active')
+const status = ref<'all' | 'active' | 'inactive'>(props.clientId ? 'all' : 'active')
 const page = ref(1)
 
 const statusItems = [
@@ -67,11 +67,14 @@ const { data, status: loadStatus, error, refresh } = useLazyAsyncData(
 
 const obligations = computed(() => data.value?.items ?? [])
 const total = computed(() => data.value?.total ?? 0)
-const hasFilters = computed(() => search.value.trim() !== '' || status.value !== 'active')
+const hasFilters = computed(() => search.value.trim() !== '' || status.value !== (props.clientId ? 'all' : 'active'))
+
+/** Cele oprite rămân la un filtru distanță; la un client apar direct, marcate „Inactivă”. */
+const showFilters = computed(() => !props.clientId || search.value.trim() !== '' || total.value > 6)
 
 function clearFilters() {
   search.value = ''
-  status.value = 'active'
+  status.value = props.clientId ? 'all' : 'active'
 }
 
 const formOpen = ref(false)
@@ -127,11 +130,12 @@ defineExpose({ openCreate })
 
 <template>
   <div>
-    <div class="mb-4 flex flex-wrap items-center gap-2">
+    <!-- La un singur client sunt câteva rânduri: căutarea apare doar când are ce căuta. -->
+    <div v-if="showFilters" class="mb-4 flex flex-wrap items-center gap-2">
       <UInput
         v-model="search"
         icon="i-lucide-search"
-        placeholder="Caută după titlu sau client"
+        placeholder="Caută titlu sau client"
         aria-label="Caută activități recurente"
         class="w-full sm:w-72"
       />
@@ -140,13 +144,6 @@ defineExpose({ openCreate })
         :items="statusItems"
         aria-label="Filtrează după status"
         class="w-36 shrink-0"
-      />
-      <UButton
-        v-if="clientId"
-        icon="i-lucide-plus"
-        label="Adaugă activitate recurentă"
-        class="sm:ml-auto"
-        @click="openCreate"
       />
     </div>
 
@@ -177,7 +174,7 @@ defineExpose({ openCreate })
     />
 
     <template v-else>
-      <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default">
+      <ul class="divide-y divide-default overflow-hidden rounded-xl bg-default">
         <li v-for="obligation in obligations" :key="obligation.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
           <div
             class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg"
@@ -185,13 +182,26 @@ defineExpose({ openCreate })
           >
             <UIcon :name="TASK_KIND_ICONS[obligation.kind]" class="size-4" />
           </div>
-          <button type="button" class="min-w-0 flex-1 text-left" @click="openEdit(obligation)">
+          <component
+            :is="obligation.canManage ? 'button' : 'div'"
+            :type="obligation.canManage ? 'button' : undefined"
+            class="min-w-0 flex-1 text-left"
+            @click="obligation.canManage && openEdit(obligation)"
+          >
             <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span class="font-medium text-highlighted">{{ obligation.title }}</span>
               <UBadge
                 :label="frequencyLabel(obligation)"
                 icon="i-lucide-repeat"
                 color="neutral"
+                variant="subtle"
+                size="sm"
+              />
+              <UBadge
+                v-if="obligation.isActive && obligation.clientArchived"
+                label="Suspendată – client arhivat"
+                icon="i-lucide-archive"
+                color="warning"
                 variant="subtle"
                 size="sm"
               />
@@ -204,8 +214,8 @@ defineExpose({ openCreate })
               />
             </p>
             <p class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted">
-              <span v-if="obligation.client && !clientId" class="inline-flex items-center gap-1">
-                <UIcon name="i-lucide-building-2" class="size-3.5" />{{ obligation.client.name }}
+              <span v-if="obligation.client && !clientId" class="inline-flex min-w-0 max-w-full items-center gap-1">
+                <UIcon name="i-lucide-building-2" class="size-3.5 shrink-0" /><span class="truncate">{{ obligation.client.name }}</span>
               </span>
               <span v-if="obligation.location" class="inline-flex items-center gap-1">
                 <UIcon name="i-lucide-map-pin" class="size-3.5" />{{ obligation.location.name }}
@@ -214,7 +224,7 @@ defineExpose({ openCreate })
                 <UIcon name="i-lucide-user-round" class="size-3.5" />{{ obligation.assignee ? `${obligation.assignee.firstName} ${obligation.assignee.lastName}` : 'Fără responsabil' }}
               </span>
             </p>
-          </button>
+          </component>
           <div class="hidden shrink-0 text-right text-sm sm:block">
             <p class="text-muted">
               Următorul termen
@@ -223,7 +233,7 @@ defineExpose({ openCreate })
               {{ obligation.nextDueDate ? formatDate(obligation.nextDueDate) : '—' }}
             </p>
           </div>
-          <UDropdownMenu :items="actions(obligation)" :content="{ align: 'end' }">
+          <UDropdownMenu v-if="obligation.canManage" :items="actions(obligation)" :content="{ align: 'end' }">
             <UButton
               color="neutral"
               variant="ghost"

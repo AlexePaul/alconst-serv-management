@@ -101,6 +101,9 @@ export class SessionService {
     await this.prisma.db.session.deleteMany({
       where: { userId, ...(exceptSessionId ? { id: { not: exceptSessionId } } : {}) },
     });
+    // Un dispozitiv scos din cont nu mai primește nici notificări: ele arată nume de clienți pe
+    // ecranul blocat. Dispozitivul rămas conectat se abonează din nou la următoarea deschidere.
+    await this.prisma.db.pushSubscription.deleteMany({ where: { userId } });
   }
 
   setCookie(response: Response, token: string, expiresAt: Date): void {

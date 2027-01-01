@@ -4,6 +4,7 @@ import {
   addDays,
   formatTimeRange,
   normalizeSearch,
+  searchWords,
   OPEN_TASK_STATUSES,
   type Paginated,
   type TaskDto,
@@ -82,6 +83,9 @@ function describeChanges(before: TaskRow, after: TaskRow): FieldChange[] {
   return changes;
 }
 
+/** Cât timp mai poate fi corectată o activitate încheiată la clientul altcuiva. */
+const PAST_WORK_EDIT_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class TasksService {
   constructor(
@@ -95,7 +99,6 @@ export class TasksService {
 
   async list(query: ListTasksQuery, auth: AuthContext): Promise<Paginated<TaskDto>> {
     const status = query.status ?? 'open';
-    const search = query.search ? normalizeSearch(query.search) : '';
     const dueDate: Prisma.DateTimeFilter = {
       ...(query.from ? { gte: parseDateOnly(query.from) } : {}),
       ...(query.to ? { lte: parseDateOnly(query.to) } : {}),
@@ -117,14 +120,9 @@ export class TasksService {
         query.obligationId ? { obligationId: query.obligationId } : {},
         query.kind ? { kind: query.kind } : {},
         query.from || query.to ? { dueDate } : {},
-        search
-          ? {
-              OR: [
-                { searchText: { contains: search } },
-                { client: { searchText: { contains: search } } },
-              ],
-            }
-          : {},
+        ...searchWords(query.search).map((word) => ({
+          OR: [{ searchText: { contains: word } }, { client: { searchText: { contains: word } } }],
+        })),
       ],
     };
 
@@ -201,6 +199,8 @@ export class TasksService {
     client: ClientInfo,
   ): Promise<TaskDto> {
     const before = await this.find(id, auth);
+    await this.assertCoverChanges(before, dto, auth);
+    await this.assertNotPastWork(before, dto, auth);
 
     // Schimbarea clientului invalidează punctul de lucru, dacă nu este trimis unul nou.
     const clientId = dto.clientId !== undefined ? dto.clientId : before.clientId;
@@ -313,6 +313,81 @@ export class TasksService {
   }
 
   /**
+   * Un coleg care face doar această deplasare (clientul nu este al lui) o poate duce la capăt:
+   * status, observații, fișe, confirmarea cu clientul, numărul de angajați, data și ora. Nu poate
+   * schimba ce ține de client – titlul, tipul, clientul, punctul de lucru – și o poate da mai
+   * departe doar înapoi unui responsabil al clientului.
+   */
+  /**
+   * O activitate încheiată la clientul altcuiva rămâne în istoricul celui care a făcut-o, dar nu
+   * mai poate fi schimbată de el după o zi: altfel un fost responsabil ar putea redeschide
+   * deplasări vechi sau schimba numărul de angajați al unui client care nu mai este al lui.
+   * Prima zi rămâne liberă pentru „Anulează” și pentru confirmarea fișelor.
+   */
+  private async assertNotPastWork(
+    before: TaskRow,
+    dto: UpdateTaskDto,
+    auth: AuthContext,
+  ): Promise<void> {
+    if (before.status !== 'DONE' && before.status !== 'CANCELLED') return;
+    // Observațiile și confirmarea fișelor rămân oricând la îndemână: altfel deplasarea ar rămâne
+    // semnalată „fără fișe” fără ieșire. Formularul trimite toate câmpurile, deci contează ce
+    // se schimbă, nu ce este trimis.
+    const changes = [
+      dto.status !== undefined && dto.status !== before.status,
+      dto.clientEmployeeCount !== undefined,
+      dto.dueDate !== undefined && dto.dueDate !== formatDateOnly(before.dueDate),
+      dto.startTime !== undefined && dto.startTime !== before.startTime,
+      dto.endTime !== undefined && dto.endTime !== before.endTime,
+      dto.assigneeId !== undefined && dto.assigneeId !== before.assigneeId,
+      dto.clientConfirmed !== undefined &&
+        dto.clientConfirmed !== (before.clientConfirmedAt !== null),
+      dto.sheetsCompleted === false && before.sheetsCompletedAt !== null,
+    ];
+    if (!changes.some(Boolean)) return;
+    if (!before.clientId || (await this.access.ownsClient(before.clientId, auth.user))) return;
+    const closedAt = before.completedAt ?? before.updatedAt;
+    if (Date.now() - closedAt.getTime() > PAST_WORK_EDIT_MS) {
+      throw AppException.forbidden(
+        'Activitatea este încheiată, iar clientul nu este al tău. O poate modifica responsabilul clientului.',
+      );
+    }
+  }
+
+  private async assertCoverChanges(
+    before: TaskRow,
+    dto: UpdateTaskDto,
+    auth: AuthContext,
+  ): Promise<void> {
+    if (!before.clientId || (await this.access.ownsClient(before.clientId, auth.user))) return;
+    const changes = [
+      dto.title !== undefined && dto.title !== before.title,
+      dto.description !== undefined && dto.description !== before.description,
+      dto.kind !== undefined && dto.kind !== before.kind,
+      dto.priority !== undefined && dto.priority !== before.priority,
+      dto.clientId !== undefined && dto.clientId !== before.clientId,
+      dto.locationId !== undefined && dto.locationId !== before.locationId,
+    ];
+    if (changes.some(Boolean)) {
+      throw AppException.forbidden(
+        'Clientul nu este al tău: poți marca activitatea ca făcută, schimba data și ora și scrie observații, dar restul îl modifică responsabilul clientului.',
+      );
+    }
+    if (dto.assigneeId !== undefined && dto.assigneeId !== before.assigneeId) {
+      const responsible = dto.assigneeId
+        ? await this.prisma.db.clientAssignment.count({
+            where: { clientId: before.clientId, userId: dto.assigneeId },
+          })
+        : 0;
+      if (responsible === 0) {
+        throw AppException.forbidden(
+          'Activitatea poate fi dată înapoi doar unui responsabil al clientului.',
+        );
+      }
+    }
+  }
+
+  /**
    * Ștergerea există doar pentru corectarea greșelilor: un task creat manual și încă neînceput.
    *  - task-urile generate dintr-o obligație se anulează – dacă ar fi șterse, următoarea generare
    *    le-ar crea din nou;
@@ -328,6 +403,11 @@ export class TasksService {
     if (existing.status !== 'TODO') {
       throw AppException.validation(
         'Doar activitățile neîncepute pot fi șterse. Celelalte rămân în evidență; dacă nu mai este necesară, marcheaz-o ca anulată.',
+      );
+    }
+    if (existing.clientId && !(await this.access.ownsClient(existing.clientId, auth.user))) {
+      throw AppException.forbidden(
+        'Activitățile unui client care nu este al tău le poate șterge doar responsabilul lui.',
       );
     }
     await this.prisma.db.task.delete({ where: { id } });

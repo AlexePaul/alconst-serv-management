@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { FormSubmitEvent } from '@nuxt/ui'
-import type { ClientDto } from '@alconst/shared'
+import type { FormErrorEvent, FormSubmitEvent } from '@nuxt/ui'
+import type { ClientDto, CompanyLookupDto } from '@alconst/shared'
 import { alignToMonthCycle, CUI_PATTERN, formatMonthList, MAX_EMPLOYEE_COUNT, monthCycleOptions, normalizeCui } from '@alconst/shared'
 import { z } from 'zod'
 
@@ -50,6 +50,44 @@ type Schema = z.output<typeof schema>
 const state = reactive<Partial<Schema>>({})
 const form = useTemplateRef('form')
 const { loading, errorMessage, submit, reset } = useFormSubmit(form)
+
+// --- Completarea după CUI (date publice ANAF) ------------------------------------------------
+
+const lookingUp = ref(false)
+const lookupMessage = ref<{ text: string, tone: string } | null>(null)
+const cuiValid = computed(() => CUI_PATTERN.test(normalizeCui(state.cui ?? '')))
+
+async function lookup() {
+  if (!cuiValid.value || lookingUp.value) return
+  lookingUp.value = true
+  lookupMessage.value = null
+  const requested = normalizeCui(state.cui ?? '')
+  try {
+    const company = await api<CompanyLookupDto>(`/clients/company/${requested}`)
+    // Fereastra a fost închisă sau CUI-ul schimbat între timp: răspunsul nu mai este al lui.
+    if (!open.value || normalizeCui(state.cui ?? '') !== requested) return
+    state.cui = company.cui
+    state.name = company.name
+    if (company.address) state.address = company.address
+    if (company.tradeRegisterNumber) state.tradeRegisterNumber = company.tradeRegisterNumber
+    lookupMessage.value = company.struckOff
+      ? { text: 'Atenție: firma apare ca radiată la ANAF.', tone: 'text-warning' }
+      : company.inactive
+        ? { text: 'Atenție: firma este declarată inactivă la ANAF.', tone: 'text-warning' }
+        : { text: 'Datele au fost completate de la ANAF. Le poți schimba.', tone: 'text-success' }
+  } catch (error) {
+    lookupMessage.value = { text: apiErrorMessage(error), tone: 'text-error' }
+  } finally {
+    lookingUp.value = false
+  }
+}
+
+/** La client nou, Enter în CUI completează datele în loc să trimită un formular gol. */
+function onCuiEnter(event: KeyboardEvent) {
+  if (isEdit.value || state.name?.trim()) return
+  event.preventDefault()
+  lookup()
+}
 
 // --- Deplasări: cât de des se merge la client (doar la adăugare) ------------------------------
 
@@ -104,9 +142,20 @@ const responsibleItems = computed(() =>
   userOptions.value.map(user => ({ label: `${user.firstName} ${user.lastName}`, value: user.id }))
 )
 
+/** Câmpurile rare, strânse sub „Mai multe detalii”: secțiunea se deschide dacă unul are o eroare. */
+const DETAIL_FIELDS = new Set(['tradeRegisterNumber', 'legalRepresentative', 'email', 'notes'])
+const detailsOpen = ref(false)
+
+function onFormError(event: FormErrorEvent) {
+  if (event.errors.some(error => error.name && DETAIL_FIELDS.has(error.name))) detailsOpen.value = true
+  scrollToFirstError()
+}
+
 watch(open, (isOpen) => {
   if (!isOpen) return
   reset()
+  lookupMessage.value = null
+  detailsOpen.value = isEdit.value
   const client = props.client
   Object.assign(state, {
     name: client?.name ?? '',
@@ -140,7 +189,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     emit('saved', saved)
     toast.add({
       title: isEdit.value ? 'Modificările au fost salvate' : 'Clientul a fost adăugat',
-      description: !isEdit.value && visitPreset.value && visitsCreated ? `${saved.name} · deplasările apar în lista „De făcut”` : saved.name,
+      description: !isEdit.value && visitPreset.value && visitsCreated ? `${saved.name}: deplasările apar în lista „De făcut”` : saved.name,
       color: 'success',
       icon: 'i-lucide-check'
     })
@@ -161,26 +210,58 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
   <UModal
     v-model:open="open"
     :title="isEdit ? 'Modifică clientul' : 'Adaugă client'"
-    :description="isEdit ? 'Actualizează datele companiei.' : 'Ajung denumirea și CUI-ul. Restul se poate completa și mai târziu.'"
+    :description="isEdit ? 'Actualizează datele companiei.' : 'Ajunge CUI-ul. Restul se poate completa și mai târziu.'"
     :dismissible="!loading"
     :ui="{ content: 'sm:max-w-2xl' }"
   >
     <template #body>
       <UForm
         ref="form"
+        novalidate
         :schema="schema"
         :state="state"
         class="space-y-5"
         @submit="onSubmit"
+        @error="onFormError"
       >
         <FormError :message="errorMessage" />
 
+        <UFormField
+          label="CUI"
+          name="cui"
+          required
+          :help="isEdit ? undefined : 'Scrie CUI-ul și apasă „Completează”: denumirea și adresa vin de la ANAF.'"
+        >
+          <div class="flex gap-2">
+            <UInput
+              v-model="state.cui"
+              placeholder="RO12345678"
+              autocomplete="off"
+              class="min-w-0 flex-1 sm:max-w-60"
+              @keydown.enter="onCuiEnter"
+            />
+            <UButton
+              icon="i-lucide-wand-sparkles"
+              label="Completează"
+              :color="isEdit ? 'neutral' : 'primary'"
+              variant="soft"
+              :loading="lookingUp"
+              :disabled="!cuiValid"
+              @click="lookup"
+            />
+          </div>
+        </UFormField>
+        <p
+          v-if="lookupMessage"
+          role="status"
+          class="-mt-3 text-sm font-medium"
+          :class="lookupMessage.tone"
+        >
+          {{ lookupMessage.text }}
+        </p>
+
         <UFormField label="Denumire" name="name" required>
           <UInput v-model="state.name" placeholder="SC Exemplu SRL" class="w-full" />
-        </UFormField>
-
-        <UFormField label="CUI" name="cui" required>
-          <UInput v-model="state.cui" placeholder="RO12345678" class="w-full sm:w-60" />
         </UFormField>
 
         <UFormField label="Adresă" name="address">
@@ -255,7 +336,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
           />
         </UFormField>
 
-        <UCollapsible class="rounded-lg border border-default" :default-open="isEdit">
+        <UCollapsible v-model:open="detailsOpen" class="rounded-lg border border-default">
           <UButton
             color="neutral"
             variant="ghost"

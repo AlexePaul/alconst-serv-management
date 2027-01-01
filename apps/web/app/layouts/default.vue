@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui'
 
-const { isAdmin } = useAuth()
+const { user, isAdmin } = useAuth()
 const route = useRoute()
 const { count: unread, startPolling } = useUnreadNotifications()
 
-startPolling()
+/** Cu o parolă temporară, singura pagină disponibilă este „Contul meu”: meniul nu se afișează. */
+const locked = computed(() => user.value?.mustChangePassword === true)
+
+startPolling(() => !locked.value)
 
 const open = ref(false)
 
@@ -13,14 +16,12 @@ function close() {
   open.value = false
 }
 
-/** Modulele care urmează să fie livrate apar în meniu, dar dezactivate. */
-
 const unreadBadge = computed(() =>
   unread.value > 0 ? { label: unread.value > 99 ? '99+' : String(unread.value), color: 'error', variant: 'solid', size: 'sm' } as const : undefined
 )
 
 const mainItems = computed<NavigationMenuItem[]>(() => [
-  { label: 'Acasă', icon: 'i-lucide-layout-dashboard', to: '/', exact: true, onSelect: close },
+  { label: 'Azi', icon: 'i-lucide-route', to: '/', exact: true, onSelect: close },
   { label: 'De făcut', icon: 'i-lucide-list-checks', to: '/task-uri', onSelect: close },
   { label: 'Calendar', icon: 'i-lucide-calendar-days', to: '/calendar', onSelect: close },
   { label: 'Recurente', icon: 'i-lucide-repeat', to: '/obligatii', onSelect: close },
@@ -36,14 +37,14 @@ const adminItems = computed<NavigationMenuItem[]>(() => [
   { label: 'Utilizatori', icon: 'i-lucide-user-cog', to: '/utilizatori', onSelect: close }
 ])
 
-/** Pe telefon, cele mai folosite pagini sunt la un singur gest distanță. */
+/** Pe telefon, cele mai folosite pagini sunt la un singur gest distanță, câte două în jurul lui „+”. */
 const bottomItems = [
-  { label: 'Acasă', icon: 'i-lucide-layout-dashboard', to: '/', exact: true },
+  { label: 'Azi', icon: 'i-lucide-route', to: '/', exact: true },
   { label: 'De făcut', icon: 'i-lucide-list-checks', to: '/task-uri' },
   { label: 'Calendar', icon: 'i-lucide-calendar-days', to: '/calendar' },
-  { label: 'Clienți', icon: 'i-lucide-building-2', to: '/clienti' },
-  { label: 'Notificări', icon: 'i-lucide-bell', to: '/notificari' }
+  { label: 'Clienți', icon: 'i-lucide-building-2', to: '/clienti' }
 ]
+const addOpen = ref(false)
 
 function isActive(item: { to: string, exact?: boolean }): boolean {
   return item.exact ? route.path === item.to : route.path === item.to || route.path.startsWith(`${item.to}/`)
@@ -51,12 +52,12 @@ function isActive(item: { to: string, exact?: boolean }): boolean {
 </script>
 
 <template>
-  <UDashboardGroup unit="rem" class="max-lg:bottom-[calc(3.5rem+env(safe-area-inset-bottom))]">
+  <UDashboardGroup unit="rem" :class="locked ? '' : 'max-lg:bottom-[calc(var(--app-tabbar)+env(safe-area-inset-bottom))]'">
     <UDashboardSidebar
       id="main"
       v-model:open="open"
       collapsible
-      class="bg-elevated/25"
+      class="bg-default"
       :ui="{ footer: 'lg:border-t lg:border-default' }"
     >
       <template #header="{ collapsed }">
@@ -72,6 +73,7 @@ function isActive(item: { to: string, exact?: boolean }): boolean {
 
       <template #default="{ collapsed }">
         <UNavigationMenu
+          v-if="!locked"
           :collapsed="collapsed"
           :items="mainItems"
           orientation="vertical"
@@ -79,7 +81,7 @@ function isActive(item: { to: string, exact?: boolean }): boolean {
         />
 
         <UNavigationMenu
-          v-if="isAdmin"
+          v-if="isAdmin && !locked"
           :collapsed="collapsed"
           :items="adminItems"
           orientation="vertical"
@@ -97,25 +99,35 @@ function isActive(item: { to: string, exact?: boolean }): boolean {
   </UDashboardGroup>
 
   <nav
-    class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] lg:hidden"
+    v-if="!locked"
+    class="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 bg-default px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
     aria-label="Navigare rapidă"
   >
-    <NuxtLink
-      v-for="item in bottomItems"
-      :key="item.to"
-      :to="item.to"
-      class="relative flex h-14 flex-col items-center justify-center gap-0.5 text-[11px]"
-      :class="isActive(item) ? 'font-medium text-primary' : 'text-muted'"
-      :aria-current="isActive(item) ? 'page' : undefined"
-    >
-      <span class="relative">
-        <UIcon :name="item.icon" class="size-5" />
-        <span
-          v-if="item.to === '/notificari' && unread > 0"
-          class="absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[10px] font-semibold text-inverted"
-        >{{ unread > 9 ? '9+' : unread }}</span>
-      </span>
-      {{ item.label }}
-    </NuxtLink>
+    <template v-for="(item, index) in bottomItems" :key="item.to">
+      <div v-if="index === 2" class="flex items-center justify-center">
+        <button
+          type="button"
+          class="flex size-13 items-center justify-center rounded-full bg-primary text-inverted transition-transform active:scale-95"
+          aria-label="Adaugă"
+          aria-haspopup="dialog"
+          @click="addOpen = true"
+        >
+          <UIcon name="i-lucide-plus" class="size-7" />
+        </button>
+      </div>
+      <NuxtLink
+        :to="item.to"
+        class="flex h-(--app-tabbar) flex-col items-center justify-center gap-0.5 text-sm leading-none"
+        :class="isActive(item) ? 'font-bold text-primary' : 'text-muted'"
+        :aria-current="isActive(item) ? 'page' : undefined"
+      >
+        <span class="flex h-7 w-14 items-center justify-center rounded-full transition-colors" :class="isActive(item) ? 'bg-primary/12' : ''">
+          <UIcon :name="item.icon" class="size-5.5" />
+        </span>
+        {{ item.label }}
+      </NuxtLink>
+    </template>
   </nav>
+
+  <AddSheet v-if="!locked" v-model:open="addOpen" />
 </template>

@@ -31,6 +31,8 @@ export function useAuth() {
   }
 
   async function logout(): Promise<void> {
+    // Pe un dispozitiv folosit și de altcineva, notificările nu trebuie să mai ajungă aici.
+    await usePushNotifications().disable().catch(() => {})
     try {
       await api('/auth/logout', { method: 'POST' })
     } catch {
@@ -45,6 +47,8 @@ export function useAuth() {
       method: 'POST',
       body: { currentPassword, newPassword }
     })
+    // Schimbarea parolei scoate toate dispozitivele de la notificări; acesta se abonează la loc.
+    await usePushNotifications().refresh().catch(() => {})
   }
 
   return { user, loaded, isAdmin, fullName, fetchUser, login, logout, changePassword }

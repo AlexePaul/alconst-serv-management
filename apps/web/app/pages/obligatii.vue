@@ -2,6 +2,19 @@
 useHead({ title: 'Activități recurente' })
 
 const list = useTemplateRef('list')
+const route = useRoute()
+const router = useRouter()
+
+// „Ceva care se repetă” din butonul „+”, și când pagina este deja deschisă.
+function handleQuery() {
+  if (route.query.nou === undefined) return
+  list.value?.openCreate()
+  router.replace({ query: {} })
+}
+onMounted(handleQuery)
+watch(() => route.query, () => {
+  if (route.path === '/obligatii') handleQuery()
+})
 </script>
 
 <template>

@@ -52,13 +52,31 @@ const state = reactive<Partial<Schema>>({})
 const form = useTemplateRef('form')
 const { loading, errorMessage, submit, reset } = useFormSubmit(form)
 
-const { data: users } = useUserOptions()
-const assigneeItems = computed(() => [
-  { label: 'Fără responsabil', value: NONE },
-  ...users.value.map(option => ({ label: `${option.firstName} ${option.lastName}`, value: option.id }))
-])
+/**
+ * Clientul nu este al utilizatorului (doar face această deplasare în locul unui coleg): poate
+ * marca activitatea, muta data și ora și scrie observații; restul îl schimbă responsabilul.
+ */
+const coverOnly = computed(() => {
+  const client = props.task?.client
+  return Boolean(client && !isAdmin.value && !client.responsibles.some(person => person.id === user.value?.id))
+})
 
-const kindItems = TASK_KINDS.map(kind => ({ label: TASK_KIND_LABELS[kind], value: kind }))
+const { data: users } = useUserOptions()
+const assigneeItems = computed(() => {
+  if (coverOnly.value) {
+    // Activitatea poate fi dată doar înapoi unui responsabil al clientului.
+    const allowed = new Set([props.task?.assignee?.id, ...(props.task?.client?.responsibles ?? []).map(person => person.id)])
+    return users.value
+      .filter(option => allowed.has(option.id))
+      .map(option => ({ label: `${option.firstName} ${option.lastName}`, value: option.id }))
+  }
+  return [
+    { label: 'Fără responsabil', value: NONE },
+    ...users.value.map(option => ({ label: `${option.firstName} ${option.lastName}`, value: option.id }))
+  ]
+})
+
+const detailsOpen = ref(false)
 const priorityItems = TASK_PRIORITIES.map(priority => ({ label: TASK_PRIORITY_LABELS[priority], value: priority }))
 const statusItems = TASK_STATUSES.map(status => ({ label: TASK_STATUS_LABELS[status], value: status }))
 
@@ -95,8 +113,9 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   reset()
   const task = props.task
+  detailsOpen.value = task !== null
   Object.assign(state, {
-    title: task?.title ?? '',
+    title: task?.title ?? (props.defaults?.kind === 'VISIT' ? TASK_KIND_LABELS.VISIT : ''),
     kind: task?.kind ?? props.defaults?.kind ?? 'GENERAL',
     clientId: task?.client?.id ?? props.defaults?.clientId,
     assigneeId: task ? (task.assignee?.id ?? NONE) : (user.value?.id ?? NONE),
@@ -117,23 +136,13 @@ watch(open, (isOpen) => {
   state.locationId = task?.location?.id ?? NONE
 })
 
-const contactLines = computed(() => {
-  const task = props.task
-  if (!task?.client) return []
-  const address = task.location?.address ?? task.client.address
-  return [
-    address ? { label: task.location ? `Adresă (${task.location.name})` : 'Adresă', value: address, href: undefined } : null,
-    task.client.contactPerson ? { label: 'Contact', value: task.client.contactPerson, href: undefined } : null,
-    task.client.phone ? { label: 'Telefon', value: task.client.phone, href: `tel:${task.client.phone.replace(/\s+/g, '')}` } : null
-  ].filter(line => line !== null)
-})
-
 // --- Preluarea definitivă a clientului, cerută de cel care a înlocuit un coleg ----------------
 
 /** Cel care execută task-ul unui client al altcuiva poate cere să preia definitiv clientul. */
 const canRequestTakeover = computed(() => {
   const task = props.task
-  return Boolean(task?.isCover && task.client?.responsibles.length && task.assignee?.id === user.value?.id && !isAdmin.value)
+  // Doar după ce a făcut deplasarea: până atunci serverul refuză cererea.
+  return Boolean(task?.isCover && task.status === 'DONE' && task.client?.responsibles.length && task.assignee?.id === user.value?.id && !isAdmin.value)
 })
 const takeoverFrom = ref<string>()
 const takeoverLoading = ref(false)
@@ -163,6 +172,12 @@ async function requestTakeover() {
   } finally {
     takeoverLoading.value = false
   }
+}
+
+/** Un câmp greșit poate fi strâns sub „Mai multe detalii”. */
+function onFormError() {
+  detailsOpen.value = true
+  scrollToFirstError()
 }
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
@@ -220,77 +235,81 @@ async function confirmDelete() {
 <template>
   <UModal
     v-model:open="open"
-    :title="isEdit ? 'Activitate' : 'Adaugă activitate'"
-    :description="task?.obligation ? `Face parte din „${task.obligation.title}”, care se repetă` : isEdit ? 'Detalii, status și observații.' : 'Ce trebuie făcut, până când și de către cine.'"
+    :title="isEdit ? 'Modifică activitatea' : 'Adaugă activitate'"
+    :description="task?.obligation ? `Face parte din „${task.obligation.title}”, care se repetă` : undefined"
     :dismissible="!loading"
     :ui="{ content: 'sm:max-w-2xl' }"
   >
     <template #body>
       <UForm
         ref="form"
+        novalidate
         :schema="schema"
         :state="state"
         class="space-y-5"
         @submit="onSubmit"
+        @error="onFormError"
       >
         <FormError :message="errorMessage" />
 
-        <UFormField label="Titlu" name="title" required>
-          <UInput v-model="state.title" placeholder="ex. Deplasare lunară, verificare stingătoare" class="w-full" />
+        <UAlert
+          v-if="coverOnly"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-arrow-left-right"
+          description="Faci această activitate în locul unui coleg. Poți să o bifezi, să muți data și ora și să scrii observații; restul îl schimbă responsabilul clientului."
+        />
+
+        <TasksKindToggle v-if="!coverOnly" v-model:kind="state.kind" v-model:title="state.title" />
+
+        <UFormField
+          v-if="state.kind !== 'VISIT'"
+          label="Ce e de făcut"
+          name="title"
+          required
+        >
+          <UInput
+            v-model="state.title"
+            placeholder="ex. Trimite oferta, verifică stingătoarele"
+            :disabled="coverOnly"
+            class="w-full"
+          />
         </UFormField>
 
-        <div class="grid gap-5 sm:grid-cols-2">
-          <UFormField label="Tip" name="kind" help="O deplasare înseamnă mers la client și completarea fișelor.">
-            <USelect v-model="state.kind" :items="kindItems" class="w-full" />
-          </UFormField>
-          <UFormField
-            :label="periodLabel ? 'Data planificată' : 'Termen'"
-            name="dueDate"
-            required
-            :help="periodLabel ? `Poate fi făcut oricând în ${periodLabel}; data se poate muta liber.` : undefined"
-          >
-            <UInput v-model="state.dueDate" type="date" class="w-full" />
-          </UFormField>
-        </div>
+        <UFormField label="Client" name="clientId">
+          <ClientsClientSelect
+            v-model="state.clientId"
+            :placeholder="state.kind === 'VISIT' ? 'Alege clientul' : 'Fără client'"
+            :clearable="!coverOnly"
+            :disabled="coverOnly"
+            :initial-label="task?.client?.name ?? defaults?.clientName"
+          />
+        </UFormField>
 
-        <div class="grid grid-cols-2 gap-5">
-          <UFormField label="De la ora" name="startTime" help="Opțional: intervalul în care estimezi că are loc.">
+        <UFormField v-if="locationItems.length > 1" label="Punct de lucru" name="locationId">
+          <USelect
+            v-model="state.locationId"
+            :items="locationItems"
+            :disabled="!state.clientId || coverOnly"
+            class="w-full"
+          />
+        </UFormField>
+
+        <UFormField
+          label="Ziua"
+          name="dueDate"
+          required
+          :help="periodLabel ? `Poate fi făcut oricând în ${periodLabel}; data se poate muta liber.` : undefined"
+        >
+          <UInput v-model="state.dueDate" type="date" class="w-full" />
+        </UFormField>
+
+        <div class="grid grid-cols-2 gap-4">
+          <UFormField label="De la ora" name="startTime" hint="Opțional">
             <UInput v-model="state.startTime" type="time" class="w-full" />
           </UFormField>
-          <UFormField label="Până la ora" name="endTime">
+          <UFormField label="Până la ora" name="endTime" hint="Opțional">
             <UInput v-model="state.endTime" type="time" class="w-full" />
-          </UFormField>
-        </div>
-
-        <div class="grid gap-5 sm:grid-cols-2">
-          <UFormField label="Client" name="clientId">
-            <ClientsClientSelect
-              v-model="state.clientId"
-              placeholder="Fără client"
-              clearable
-              :initial-label="task?.client?.name ?? defaults?.clientName"
-            />
-          </UFormField>
-          <UFormField label="Punct de lucru" name="locationId">
-            <USelect
-              v-model="state.locationId"
-              :items="locationItems"
-              :disabled="!state.clientId"
-              class="w-full"
-            />
-          </UFormField>
-        </div>
-
-        <div class="grid gap-5 sm:grid-cols-2">
-          <UFormField
-            label="Responsabil"
-            name="assigneeId"
-            :help="task?.client ? 'Schimbă persoana pentru a da doar această activitate unui coleg.' : undefined"
-          >
-            <USelect v-model="state.assigneeId" :items="assigneeItems" class="w-full" />
-          </UFormField>
-          <UFormField label="Prioritate" name="priority">
-            <USelect v-model="state.priority" :items="priorityItems" class="w-full" />
           </UFormField>
         </div>
 
@@ -302,20 +321,6 @@ async function confirmDelete() {
         >
           <USelect v-model="state.status" :items="statusItems" class="w-full sm:w-64" />
         </UFormField>
-
-        <!-- Unde merge și pe cine caută – util mai ales celui care preia o deplasare de la un coleg. -->
-        <div v-if="task?.client && contactLines.length" class="rounded-lg bg-elevated/60 px-4 py-3 text-sm">
-          <p class="font-medium text-highlighted">
-            {{ task.client.name }}
-          </p>
-          <p v-for="line in contactLines" :key="line.label" class="text-muted">
-            {{ line.label }}:
-            <ULink v-if="line.href" :to="line.href" class="text-primary">
-              {{ line.value }}
-            </ULink>
-            <span v-else class="text-default">{{ line.value }}</span>
-          </p>
-        </div>
 
         <div v-if="canRequestTakeover" class="rounded-lg border border-default px-4 py-3 text-sm">
           <p class="text-default">
@@ -357,14 +362,55 @@ async function confirmDelete() {
           <USwitch v-model="state.sheetsCompleted" label="Fișele au fost completate" />
         </UFormField>
 
-        <UFormField label="Descriere" name="description">
-          <UTextarea
-            v-model="state.description"
-            :rows="2"
-            autoresize
-            class="w-full"
+        <UCollapsible v-model:open="detailsOpen" class="space-y-5">
+          <UButton
+            color="neutral"
+            variant="soft"
+            block
+            trailing-icon="i-lucide-chevron-down"
+            label="Mai multe detalii"
+            class="justify-between"
+            :ui="{ trailingIcon: detailsOpen ? 'rotate-180 transition-transform' : 'transition-transform' }"
           />
-        </UFormField>
+          <template #content>
+            <div class="space-y-5">
+              <UFormField
+                v-if="state.kind === 'VISIT'"
+                label="Titlu"
+                name="title"
+                required
+              >
+                <UInput v-model="state.title" :disabled="coverOnly" class="w-full" />
+              </UFormField>
+              <div class="grid gap-5 sm:grid-cols-2">
+                <UFormField
+                  label="Responsabil"
+                  name="assigneeId"
+                  :help="task?.client ? 'Schimbă persoana pentru a da doar această activitate unui coleg.' : undefined"
+                >
+                  <USelect v-model="state.assigneeId" :items="assigneeItems" class="w-full" />
+                </UFormField>
+                <UFormField label="Prioritate" name="priority">
+                  <USelect
+                    v-model="state.priority"
+                    :items="priorityItems"
+                    :disabled="coverOnly"
+                    class="w-full"
+                  />
+                </UFormField>
+              </div>
+              <UFormField label="Descriere" name="description">
+                <UTextarea
+                  v-model="state.description"
+                  :rows="2"
+                  autoresize
+                  :disabled="coverOnly"
+                  class="w-full"
+                />
+              </UFormField>
+            </div>
+          </template>
+        </UCollapsible>
 
         <UFormField
           v-if="isEdit"
@@ -397,9 +443,9 @@ async function confirmDelete() {
           </template>
         </UCollapsible>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <div class="sticky -bottom-4 z-10 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-2 border-t border-default bg-default px-4 py-3 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6">
           <UButton
-            v-if="task && !task.obligation && task.status === 'TODO'"
+            v-if="task && !task.obligation && task.status === 'TODO' && !coverOnly"
             color="error"
             variant="ghost"
             icon="i-lucide-trash-2"
@@ -407,8 +453,8 @@ async function confirmDelete() {
             :disabled="loading"
             @click="deleteOpen = true"
           />
-          <span v-else />
-          <div class="flex gap-2">
+          <span v-else class="max-sm:hidden" />
+          <div class="flex gap-2 max-sm:flex-1">
             <UButton
               color="neutral"
               variant="outline"
@@ -416,7 +462,12 @@ async function confirmDelete() {
               :disabled="loading"
               @click="open = false"
             />
-            <UButton type="submit" :loading="loading" :label="isEdit ? 'Salvează' : 'Adaugă'" />
+            <UButton
+              type="submit"
+              class="justify-center max-sm:flex-1"
+              :loading="loading"
+              :label="isEdit ? 'Salvează' : 'Adaugă'"
+            />
           </div>
         </div>
       </UForm>

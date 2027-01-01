@@ -83,25 +83,16 @@ function clearFilters() {
 
 // --- Acțiuni ---------------------------------------------------------------------------------
 
-const formOpen = ref(false)
-const selected = ref<TaskDto | null>(null)
-const createKind = ref<TaskKind>('GENERAL')
+const dialogs = useTemplateRef('dialogs')
 
 function openCreate(kind: TaskKind = 'GENERAL') {
-  selected.value = null
-  createKind.value = kind
-  formOpen.value = true
-}
-
-function openTask(task: TaskDto) {
-  selected.value = task
-  formOpen.value = true
+  dialogs.value?.create({ kind })
 }
 
 /** Deschide un task după ID (ex. dintr-o notificare), chiar dacă nu este în pagina curentă. */
 async function openById(id: string) {
   try {
-    openTask(await api<TaskDto>(`/tasks/${id}`))
+    dialogs.value?.show(await api<TaskDto>(`/tasks/${id}`))
   } catch (error) {
     toast.add({ title: 'Activitatea nu a putut fi deschisă', description: apiErrorMessage(error), color: 'error', icon: 'i-lucide-circle-alert' })
   }
@@ -118,9 +109,6 @@ function showMissingSheets() {
   assignee.value = 'all'
 }
 
-/** Bifa rapidă: finalizează un task deschis (cu întrebările necesare) sau redeschide unul finalizat. */
-const { toggle, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(onChanged)
-
 defineExpose({ openCreate, openById, refresh, showMissingSheets })
 </script>
 
@@ -128,9 +116,10 @@ defineExpose({ openCreate, openById, refresh, showMissingSheets })
   <div>
     <div class="mb-4 flex flex-wrap items-center gap-2">
       <UInput
+        v-if="!clientId"
         v-model="search"
         icon="i-lucide-search"
-        placeholder="Caută după titlu sau client"
+        placeholder="Caută titlu sau client"
         aria-label="Caută în lista de făcut"
         class="w-full sm:w-72"
       />
@@ -138,20 +127,13 @@ defineExpose({ openCreate, openById, refresh, showMissingSheets })
         v-model="status"
         :items="statusItems"
         aria-label="Filtrează după status"
-        class="w-44 shrink-0"
+        class="min-w-0 flex-1 sm:w-44 sm:flex-none"
       />
       <USelect
         v-model="assignee"
         :items="assigneeItems"
         aria-label="Filtrează după responsabil"
-        class="w-48 shrink-0"
-      />
-      <UButton
-        v-if="clientId"
-        icon="i-lucide-plus"
-        label="Adaugă activitate"
-        class="sm:ml-auto"
-        @click="openCreate()"
+        class="min-w-0 flex-1 sm:w-48 sm:flex-none"
       />
     </div>
 
@@ -186,25 +168,20 @@ defineExpose({ openCreate, openById, refresh, showMissingSheets })
     <template v-else>
       <div class="space-y-5">
         <section v-for="group in groups" :key="group.key">
-          <h3 v-if="group.label" class="mb-2 flex items-center gap-2 text-sm font-semibold" :class="group.key === 'overdue' ? 'text-error' : 'text-highlighted'">
+          <h3 v-if="group.label" class="mb-2 flex items-baseline gap-2 px-1 text-lg font-bold" :class="group.key === 'overdue' ? 'text-error' : 'text-highlighted'">
             {{ group.label }}
-            <UBadge
-              :label="String(group.tasks.length)"
-              :color="group.key === 'overdue' ? 'error' : 'neutral'"
-              variant="subtle"
-              size="sm"
-            />
+            <span class="text-base font-medium text-muted tabular-nums">{{ group.tasks.length }}</span>
           </h3>
-          <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default">
+          <ul class="divide-y divide-default overflow-hidden rounded-xl bg-default">
             <li v-for="task in group.tasks" :key="task.id">
               <TasksTaskRow
                 :task="task"
                 :today="today"
                 :hide-client="Boolean(clientId)"
-                :busy="busyId === task.id"
-                @open="openTask(task)"
-                @toggle="toggle(task)"
-                @changed="onChanged()"
+                :hide-due="group.key === 'today'"
+                :busy="dialogs?.busyId === task.id"
+                @open="dialogs?.show(task)"
+                @toggle="dialogs?.toggle(task)"
               />
             </li>
           </ul>
@@ -225,18 +202,11 @@ defineExpose({ openCreate, openById, refresh, showMissingSheets })
       </div>
     </template>
 
-    <TasksCompleteDialog
-      v-model:open="dialogOpen"
-      :task="dialogTask"
-      :skipped="skipped"
-      @done="onChanged"
-    />
-    <TasksTaskFormModal
-      v-model:open="formOpen"
-      :task="selected"
-      :defaults="{ clientId, clientName, kind: createKind }"
-      @saved="onChanged"
-      @deleted="onChanged"
+    <TasksTaskDialogs
+      ref="dialogs"
+      :client-id="clientId"
+      :client-name="clientName"
+      @changed="onChanged"
     />
   </div>
 </template>

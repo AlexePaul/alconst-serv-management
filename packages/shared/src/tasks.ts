@@ -381,6 +381,8 @@ export interface ObligationDto {
   description: string | null;
   kind: TaskKind;
   client: ClientRefDto | null;
+  /** Clientul este arhivat: activitatea este suspendată până la reactivarea lui. */
+  clientArchived: boolean;
   location: { id: string; name: string } | null;
   assignee: UserRefDto | null;
   priority: TaskPriority;
@@ -399,6 +401,8 @@ export interface ObligationDto {
   /** Următorul termen: cel mai apropiat task deschis sau următoarea apariție calculată. */
   nextDueDate: string | null;
   openTaskCount: number;
+  /** Utilizatorul curent o poate modifica sau șterge (nu doar vedea). */
+  canManage: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -445,3 +449,11 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettingsDto = {
 };
 
 export const MAX_REMIND_DAYS_BEFORE = 30;
+
+/** Starea notificărilor push, așa cum o vede interfața. */
+export interface PushConfigDto {
+  /** Cheia publică VAPID a serverului, necesară browserului pentru abonare. */
+  publicKey: string;
+  /** Numărul de dispozitive ale utilizatorului curent abonate la notificări. */
+  devices: number;
+}

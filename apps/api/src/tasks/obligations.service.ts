@@ -10,6 +10,7 @@ import {
   generationStart,
   nextOccurrence,
   normalizeSearch,
+  searchWords,
   type ObligationDto,
   occurrencePeriod,
   occurrencesBetween,
@@ -22,6 +23,7 @@ import { formatDateOnly, parseDateOnly } from '../common/dates.js';
 import { statusWhere } from '../common/pagination.js';
 import type { AuthContext, ClientInfo } from '../common/request-context.js';
 import { AppConfig } from '../config/app-config.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   CreateObligationDto,
@@ -34,7 +36,7 @@ import { assertTimeRange } from './time-range.js';
 const OPEN = [...OPEN_TASK_STATUSES];
 
 const include = {
-  client: { select: { id: true, name: true } },
+  client: { select: { id: true, name: true, isActive: true } },
   location: { select: { id: true, name: true } },
   assignee: { select: { id: true, firstName: true, lastName: true } },
   // Cel mai apropiat task deschis = următorul termen real (poate fi reprogramat față de calcul).
@@ -55,23 +57,18 @@ export class ObligationsService {
     private readonly config: AppConfig,
     private readonly access: TaskAccessService,
     private readonly activity: ActivityService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async list(query: ListObligationsQuery, auth: AuthContext): Promise<Paginated<ObligationDto>> {
-    const search = query.search ? normalizeSearch(query.search) : '';
     const where: Prisma.ObligationWhereInput = {
       AND: [
         this.access.obligationScope(auth.user),
         statusWhere(query.status),
         query.clientId ? { clientId: query.clientId } : {},
-        search
-          ? {
-              OR: [
-                { searchText: { contains: search } },
-                { client: { searchText: { contains: search } } },
-              ],
-            }
-          : {},
+        ...searchWords(query.search).map((word) => ({
+          OR: [{ searchText: { contains: word } }, { client: { searchText: { contains: word } } }],
+        })),
       ],
     };
     const [rows, total] = await Promise.all([
@@ -84,7 +81,25 @@ export class ObligationsService {
       }),
       this.prisma.db.obligation.count({ where }),
     ]);
-    return { items: rows.map((row) => this.toDto(row)), total };
+    // Un coleg care doar face deplasările unui client vede programul, dar nu îl poate schimba.
+    const manageable =
+      auth.user.role === 'ADMIN'
+        ? null
+        : new Set(
+            (
+              await this.prisma.db.obligation.findMany({
+                where: {
+                  id: { in: rows.map((row) => row.id) },
+                  ...this.access.obligationManageScope(auth.user),
+                },
+                select: { id: true },
+              })
+            ).map((row) => row.id),
+          );
+    return {
+      items: rows.map((row) => this.toDto(row, manageable?.has(row.id) ?? true)),
+      total,
+    };
   }
 
   async create(
@@ -129,6 +144,9 @@ export class ObligationsService {
       entityLabel: created.title,
       ip: client.ip,
     });
+    if (dto.assigneeId && dto.assigneeId !== auth.user.id) {
+      await this.notifyAssigned(created, dto.assigneeId);
+    }
     return this.toDto(await this.find(created.id, auth));
   }
 
@@ -148,7 +166,7 @@ export class ObligationsService {
     auth: AuthContext,
     client: ClientInfo,
   ): Promise<ObligationDto> {
-    const before = await this.find(id, auth);
+    const before = await this.find(id, auth, 'manage');
 
     const clientId = dto.clientId !== undefined ? dto.clientId : before.clientId;
     const locationId =
@@ -230,6 +248,10 @@ export class ObligationsService {
       // Intervalul orar se propagă doar dacă s-a schimbat, ca să nu suprascrie orele ajustate
       // manual pe task-uri la o modificare fără legătură (ex. titlul).
       ...(timeChanged ? { startTime, endTime } : {}),
+      // Ce s-a stabilit cu clientul nu mai este valabil dacă se schimbă ora sau clientul.
+      ...(timeChanged || clientId !== before.clientId
+        ? { clientConfirmedAt: null, clientConfirmedById: null }
+        : {}),
     };
 
     const pending = this.pendingGeneratedTasks(id);
@@ -283,12 +305,28 @@ export class ObligationsService {
       entityLabel: next.title,
       ip: client.ip,
     });
+    if (assigneeId && assigneeId !== before.assigneeId && assigneeId !== auth.user.id) {
+      await this.notifyAssigned({ id, title: next.title }, assigneeId);
+    }
     return this.toDto(await this.find(id, auth));
+  }
+
+  /** O singură notificare pentru tot programul, nu câte una pentru fiecare apariție. */
+  private notifyAssigned(obligation: { id: string; title: string }, userId: string): Promise<void> {
+    return this.notifications.notify({
+      userId,
+      type: 'TASK_ASSIGNED',
+      subjectId: obligation.id,
+      title: 'Ai primit o activitate care se repetă',
+      body: obligation.title,
+      link: '/obligatii',
+      emailMessage: 'Un coleg ți-a dat o activitate care se repetă în aplicația Alconst Serv.',
+    });
   }
 
   /** Șterge obligația și task-urile ei viitoare neîncepute; restul task-urilor rămân în evidență. */
   async remove(id: string, auth: AuthContext, client: ClientInfo): Promise<void> {
-    const existing = await this.find(id, auth);
+    const existing = await this.find(id, auth, 'manage');
     await this.prisma.db.$transaction(async (tx) => {
       await lockObligations(tx, { obligationId: id });
       await tx.task.deleteMany({ where: this.pendingGeneratedTasks(id) });
@@ -317,12 +355,26 @@ export class ObligationsService {
     });
   }
 
-  private async find(id: string, auth: AuthContext): Promise<Row> {
+  private async find(
+    id: string,
+    auth: AuthContext,
+    purpose: 'view' | 'manage' = 'view',
+  ): Promise<Row> {
     const row = await this.prisma.db.obligation.findFirst({
       where: { id, ...this.access.obligationScope(auth.user) },
       include,
     });
     if (!row) throw AppException.notFound('Activitatea recurentă nu există.');
+    if (purpose === 'manage') {
+      const allowed = await this.prisma.db.obligation.count({
+        where: { id, ...this.access.obligationManageScope(auth.user) },
+      });
+      if (allowed === 0) {
+        throw AppException.forbidden(
+          'Programul acestui client îl pot schimba doar responsabilii lui sau un administrator.',
+        );
+      }
+    }
     return row;
   }
 
@@ -334,7 +386,7 @@ export class ObligationsService {
     }
   }
 
-  private toDto(row: Row): ObligationDto {
+  private toDto(row: Row, canManage = true): ObligationDto {
     const startDate = formatDateOnly(row.startDate);
     const endDate = row.endDate ? formatDateOnly(row.endDate) : null;
     const openTask = row.tasks[0];
@@ -346,10 +398,12 @@ export class ObligationsService {
       : null;
     return {
       id: row.id,
+      canManage,
       title: row.title,
       description: row.description,
       kind: row.kind,
-      client: row.client,
+      client: row.client ? { id: row.client.id, name: row.client.name } : null,
+      clientArchived: row.client ? !row.client.isActive : false,
       location: row.location,
       assignee: row.assignee,
       priority: row.priority,

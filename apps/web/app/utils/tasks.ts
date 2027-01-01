@@ -96,7 +96,9 @@ export const RECURRENCE_PRESETS = [
   { value: 'WEEK:1', label: 'Săptămânal', unit: 'WEEK', interval: 1 },
   { value: 'WEEK:2', label: 'La 2 săptămâni', unit: 'WEEK', interval: 2 },
   { value: 'MONTH:1', label: 'Lunar', unit: 'MONTH', interval: 1 },
+  { value: 'MONTH:2', label: 'La 2 luni', unit: 'MONTH', interval: 2 },
   { value: 'MONTH:3', label: 'La 3 luni', unit: 'MONTH', interval: 3 },
+  { value: 'MONTH:4', label: 'La 4 luni', unit: 'MONTH', interval: 4 },
   { value: 'MONTH:6', label: 'La 6 luni', unit: 'MONTH', interval: 6 },
   { value: 'YEAR:1', label: 'Anual', unit: 'YEAR', interval: 1 }
 ] as const satisfies { value: string, label: string, unit: RecurrenceUnit, interval: number }[]
@@ -139,4 +141,52 @@ export function describeHistoryChange(
   const name = HISTORY_FIELD_LABELS[change.field] ?? change.field
   if (change.from === null && change.to === null) return name
   return `${name}: ${historyValue(change.field, change.from, labels)} → ${historyValue(change.field, change.to, labels)}`
+}
+
+const dayMonthFormat = new Intl.DateTimeFormat('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** Ziua, în cuvinte: „azi”, „mâine”, „vineri, 15 ianuarie”. */
+export function formatDayLabel(day: string, today: string): string {
+  const distance = diffDays(today, day)
+  if (distance === 0) return 'azi'
+  if (distance === 1) return 'mâine'
+  if (distance === -1) return 'ieri'
+  return dayMonthFormat.format(new Date(`${day}T00:00:00`))
+}
+
+type Timed = Pick<TaskDto, 'startTime' | 'status'>
+
+/** Ordinea zilei: întâi cele cu oră, apoi restul; la aceeași oră rămâne ordinea primită. */
+export function sortByTime<T extends Timed>(tasks: T[]): T[] {
+  return [...tasks].sort((a, b) => (a.startTime ?? '99:99').localeCompare(b.startTime ?? '99:99'))
+}
+
+/** Rezumatul zilei, într-o propoziție: „3 deplasări și o activitate. Prima la 09:30.” */
+export function daySummary(tasks: Pick<TaskDto, 'kind' | 'status' | 'startTime'>[]): string {
+  if (tasks.length === 0) return 'Nimic planificat pentru azi.'
+  const open = tasks.filter(task => isOpenTask(task.status))
+  if (open.length === 0) return 'Ai terminat tot ce era pentru azi.'
+  const visits = open.filter(task => task.kind === 'VISIT').length
+  const others = open.length - visits
+  const parts = [
+    visits > 0 ? (visits === 1 ? 'o deplasare' : countLabel(visits, 'deplasare', 'deplasări')) : null,
+    others > 0 ? (others === 1 ? 'o activitate' : countLabel(others, 'activitate', 'activități')) : null
+  ].filter(part => part !== null)
+  const first = sortByTime(open)[0]?.startTime
+  const started = open.length < tasks.length
+  const text = `${started ? 'Mai ai' : 'Ai'} ${parts.join(' și ')}.`
+  return first ? `${text} ${started ? 'Următoarea' : 'Prima'} la ${first}.` : text
+}
+
+/** O deplasare fără alt titlu decât „Deplasare”: titlul nu spune nimic în plus. */
+export function isPlainVisit(task: Pick<TaskDto, 'kind' | 'title'>): boolean {
+  return task.kind === 'VISIT' && task.title.trim().toLowerCase() === 'deplasare'
+}
+
+/**
+ * Denumirea sub care apare o activitate. La deplasări, titlul este de obicei doar „Deplasare”, așa
+ * că apare clientul: informația de care are nevoie cine pleacă pe teren.
+ */
+export function taskHeading(task: Pick<TaskDto, 'kind' | 'title'> & { client: { name: string } | null }): string {
+  return task.kind === 'VISIT' && task.client ? task.client.name : task.title
 }
