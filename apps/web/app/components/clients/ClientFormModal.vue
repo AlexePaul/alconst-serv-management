@@ -30,6 +30,9 @@ const schema = z.object({
     .refine(value => CUI_PATTERN.test(value), 'CUI-ul trebuie să conțină 2–10 cifre, opțional cu prefixul RO.'),
   tradeRegisterNumber: optionalText(50),
   address: optionalText(500),
+  // Cerute de e-Factura; vin de la ANAF odată cu restul datelor.
+  city: optionalText(100),
+  county: optionalText(50),
   legalRepresentative: optionalText(200),
   contactPerson: optionalText(200),
   phone: optionalText(50),
@@ -69,6 +72,8 @@ async function lookup() {
     state.cui = company.cui
     state.name = company.name
     if (company.address) state.address = company.address
+    if (company.city) state.city = company.city
+    if (company.county) state.county = company.county
     if (company.tradeRegisterNumber) state.tradeRegisterNumber = company.tradeRegisterNumber
     lookupMessage.value = company.inactive
       ? { text: 'Atenție: firma este declarată inactivă la ANAF.', tone: 'text-warning' }
@@ -141,7 +146,7 @@ const responsibleItems = computed(() =>
 )
 
 /** Câmpurile rare, strânse sub „Mai multe detalii”: secțiunea se deschide dacă unul are o eroare. */
-const DETAIL_FIELDS = new Set(['tradeRegisterNumber', 'legalRepresentative', 'email', 'notes'])
+const DETAIL_FIELDS = new Set(['city', 'county', 'tradeRegisterNumber', 'legalRepresentative', 'email', 'notes'])
 const detailsOpen = ref(false)
 
 function onFormError(event: FormErrorEvent) {
@@ -160,6 +165,8 @@ watch(open, (isOpen) => {
     cui: client?.cui ?? '',
     tradeRegisterNumber: client?.tradeRegisterNumber ?? '',
     address: client?.address ?? '',
+    city: client?.city ?? '',
+    county: client?.county ?? '',
     legalRepresentative: client?.legalRepresentative ?? '',
     contactPerson: client?.contactPerson ?? '',
     phone: client?.phone ?? '',
@@ -346,6 +353,14 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
           />
           <template #content>
             <div class="space-y-5 border-t border-default p-4">
+              <div class="grid grid-cols-2 gap-3">
+                <UFormField label="Localitate" name="city" help="La București, sectorul">
+                  <UInput v-model="state.city" class="w-full" />
+                </UFormField>
+                <UFormField label="Județ" name="county">
+                  <UInput v-model="state.county" class="w-full" />
+                </UFormField>
+              </div>
               <UFormField label="Nr. Registrul Comerțului" name="tradeRegisterNumber">
                 <UInput v-model="state.tradeRegisterNumber" placeholder="J40/1234/2020" class="w-full" />
               </UFormField>

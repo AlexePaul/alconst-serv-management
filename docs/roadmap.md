@@ -277,7 +277,9 @@ Sunt notate ca să nu se piardă; nu fac parte din etapele 1–5 și nu se imple
 permite deja modelul de date pentru ele este descris în [arhitectura.md](arhitectura.md),
 „Extensii viitoare”.
 
-- **Integrare SmartBill.** Emiterea facturilor și verificarea încasărilor; se analizează separat.
+- **Integrare SmartBill.** Făcută (ianuarie 2027): emiterea facturilor din tarifele contractelor,
+  stornare, încasări, trimitere pe email. Rămân pentru mai târziu: proforme, tarife în altă monedă
+  și verificarea pe un cont SmartBill real înainte de prima folosire.
 - **Planificarea automată a programului de lucru.** Propunerea unui program optim pentru fiecare
   angajat, ținând cont de: programul de lucru și disponibilitate, durata estimată a deplasărilor,
   termene și frecvențe, adresele și distanțele dintre puncte de lucru, timpii de deplasare (de
@@ -325,7 +327,7 @@ permite deja modelul de date pentru ele este descris în [arhitectura.md](arhite
   oricare dintre cei doi. Evenimentele sunt anunțate și pe email.
 - **Facturare**: facturile se emit prin SmartBill și nu sunt legate unu-la-unu de deplasări – pot
   exista facturi fără deplasare și deplasări fără factură. De aceea deplasările nu conțin nimic
-  despre încasare; integrarea cu SmartBill va fi un modul separat.
+  despre încasare; integrarea cu SmartBill este un modul separat („Facturi”).
 - **Vizibilitatea sumelor**: un angajat vede tarifele și venitul estimat doar pentru clienții lui;
   administratorii văd situația întregii firme. Angajații nu văd totalurile firmei și nici
   contractele colegilor.
@@ -341,8 +343,8 @@ permite deja modelul de date pentru ele este descris în [arhitectura.md](arhite
   clientului să nu vină una după alta.
 - **Emailuri**: rezumatul zilnic conține doar numere. Numele clienților și detaliile activităților
   nu se trimit prin email.
-- **SmartBill**: nu se implementează acum; emiterea facturilor și verificarea încasărilor se
-  analizează separat.
+- **SmartBill**: facturile se emit din aplicație, prin contul SmartBill al firmei (vezi
+  arhitectura.md, „Facturare prin SmartBill”).
 - **Lunile deplasărilor la 3 luni**: diferă de la client la client (ianuarie–aprilie–…,
   februarie–mai–… sau martie–iunie–…) și se aleg pe obligația clientului. Perioada unei astfel
   de deplasări este luna în care cade, nu întregul trimestru.

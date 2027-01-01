@@ -40,6 +40,22 @@ const steps = [
 
 const questions = [
   {
+    q: 'Cum emit facturile lunii?',
+    a: 'La „Facturi”, în „De facturat”, fiecare client apare cu factura gata completată din contract. Bifezi clienții și apeși „Emite”, sau atingi un client ca să vezi și să schimbi factura înainte. Dacă pe un client nu îl facturezi luna aceasta, apasă cele trei puncte și alege „Nu facturez luna aceasta”.'
+  },
+  {
+    q: 'Am greșit o factură.',
+    a: 'O factură emisă nu se mai modifică. Deschide-o din „Emise”, apasă „Altele” și alege „Stornează factura”. Clientul reapare la „De facturat” și îi emiți una corectă.'
+  },
+  {
+    q: 'Clientul a plătit. Unde notez?',
+    a: 'Deschide factura din „Emise” și apasă „S-a încasat”. Dacă plata a fost notată direct în SmartBill, apare singură și aici.'
+  },
+  {
+    q: 'Ce înseamnă o factură „De verificat”?',
+    a: 'SmartBill nu a răspuns clar, deci nu se știe dacă factura s-a emis. Intră în SmartBill, caută factura și spune în aplicație dacă există (cu numărul ei) sau nu. Așa nu ajunge nimeni cu două facturi.'
+  },
+  {
     q: 'Am vorbit cu clientul și am stabilit ziua. Unde notez?',
     a: 'Atinge deplasarea și pornește „Confirmat cu clientul” după ce ați stabilit ziua; dacă muți apoi data sau ora, confirmarea se șterge și o notezi din nou. Din același loc poți suna clientul, porni navigarea sau muta ziua.'
   },

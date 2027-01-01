@@ -226,8 +226,40 @@ deplasare suplimentară” înseamnă trei tarife pe același contract.
 
 Din tarifele recurente se calculează un **venit lunar estimat** (pe contract, pe client și total).
 Tarifele „la deplasare” și cele unice nu intră în estimare, pentru că depind de câte deplasări au
-loc. Aplicația ține evidența a ceea ce s-a convenit, **nu** a încasărilor efective – facturarea și
-urmărirea plăților sunt în afara etapelor curente.
+loc. Din aceleași tarife se propun facturile lunii – vezi „Facturare prin SmartBill”.
+
+### Facturare prin SmartBill
+
+Facturile sunt emise de SmartBill; aplicația doar le cere și ține o copie a ceea ce a cerut
+(`invoices`), ca să arate ce s-a facturat și ce s-a încasat. Numerotarea, PDF-ul, e-Factura și
+emailul către client rămân ale SmartBill.
+
+- **Moduri** (`SMARTBILL_MODE`): `off` (implicit; ecranele explică ce lipsește), `demo` (totul
+  funcționează, dar nimic nu pleacă din aplicație – pentru încercat și arătat) și `live`. Facturile
+  de probă sunt marcate (`isDemo`) și nu apar niciodată lângă cele reale; setările sunt separate.
+- **„De facturat”**: pentru luna aleasă, câte o factură propusă de client, din tarifele
+  contractelor active: cele recurente în lunile în care le vine rândul (numărate de la începutul
+  contractului), cele „la deplasare” înmulțite cu deplasările finalizate în lună. Un contract
+  dispare din listă când are o factură pe acea lună sau a fost sărit („Nu facturez luna aceasta”).
+  Factura poate fi modificată înainte de emitere și se pot emite și facturi fără legătură cu
+  contractul.
+- **Fără facturi duble.** Interfața generează identificatorul facturii înainte de trimitere, deci
+  o reîncercare nu emite a doua oară; emiterea ține un lacăt pe client; un contract nu poate avea
+  două facturi pe aceeași lună. Un răspuns neclar de la SmartBill (timeout, eroare de rețea) nu
+  este tratat nici ca reușită, nici ca eșec: factura rămâne „De verificat” până când un om se
+  uită în SmartBill și spune dacă există. Doar un refuz clar șterge încercarea.
+- **Corecții**: o factură emisă nu se modifică și nu se șterge din aplicație, se stornează.
+  „E anulată deja în SmartBill” (doar administratori) scoate din socoteli o factură anulată acolo,
+  fără să schimbe nimic în SmartBill.
+- **Încasări**: se înregistrează din aplicație (transfer, card sau numerar cu chitanță emisă de
+  SmartBill) și se citesc din SmartBill la deschiderea listei, ca să apară și ce a notat
+  contabilitatea direct acolo.
+- **Datele clientului**: localitatea, județul și calitatea de plătitor de TVA sunt cerute de
+  e-Factura; se completează o singură dată din registrul ANAF, la prima factură.
+- **Limita SmartBill** (30 de cereri la 10 secunde, cu blocare de 10 minute la depășire): cererile
+  trec printr-o singură coadă, cu pauză între ele.
+- **TVA**: administratorul alege cota din cele ale contului SmartBill și spune dacă tarifele din
+  contracte o includ; totalul calculat de aplicație este verificat cu cel afișat înainte de emitere.
 
 Frecvența deplasărilor (când mergem la client) nu ține de contract, ci de obligații și task-uri –
 Etapa 3.
@@ -270,7 +302,8 @@ este o execuție concretă, cu termen și responsabil. Un task poate exista și 
 - Un task nu se finalizează niciodată automat. Generarea unui document (Etapa 4) și execuția
   activității sunt operațiuni distincte.
 - **Deplasarea** este un tip de task (`VISIT`): mers la client și completarea fișelor. Nu conține
-  nimic despre facturare – facturile se emit separat și nu corespund unu-la-unu cu deplasările.
+  nimic despre facturare – facturile se emit separat (vezi „Facturare prin SmartBill”) și nu
+  corespund unu-la-unu cu deplasările.
 - **Fișele**: aplicația ține doar evidența faptului că au fost completate (cine a confirmat și
   când), nu fișele propriu-zise. O deplasare poate fi finalizată și fără confirmare; rămâne atunci
   semnalată pe pagina principală și în filtrul „Deplasări fără fișe”.

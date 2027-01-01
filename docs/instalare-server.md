@@ -127,6 +127,8 @@ de date, și Redis.
    | `QUEUE_PREFIX`                                                      | `alconst-stage`                                                    |
    | `FILES_STORAGE`, `S3_BUCKET`, `S3_REGION`                           | `s3`, bucket-ul propriu, regiunea lui                              |
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | datele Resend (vezi [deploy.md](deploy.md))                        |
+   | `SMARTBILL_MODE`                                                    | `demo` pe stage; `live` doar unde se emit facturi reale            |
+   | `SMARTBILL_EMAIL`, `SMARTBILL_TOKEN`, `SMARTBILL_CIF`               | doar pentru `live`; tokenul ca `SecureString`                      |
 
    | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | primul administrator; parolă temporară, de cel puțin 12 caractere |
 

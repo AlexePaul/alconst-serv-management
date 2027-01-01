@@ -75,4 +75,12 @@ describe('loadAppConfig', () => {
       expect(() => loadAppConfig({ ...base, MAX_UPLOAD_MB: '0' })).toThrow(/MAX_UPLOAD_MB/);
     });
   });
+
+  it('SmartBill rămâne oprit până când modul este ales explicit', () => {
+    const keys = { SMARTBILL_EMAIL: 'a@b.ro', SMARTBILL_TOKEN: 't', SMARTBILL_CIF: 'ro 123' };
+    expect(loadAppConfig({ ...base, ...keys }).smartbill.mode).toBe('off');
+    expect(loadAppConfig({ ...base, ...keys, SMARTBILL_MODE: 'live' }).smartbill.cif).toBe('RO123');
+    expect(() => loadAppConfig({ ...base, SMARTBILL_MODE: 'live' })).toThrow(/SMARTBILL_EMAIL/);
+    expect(() => loadAppConfig({ ...base, SMARTBILL_MODE: 'real' })).toThrow(/SMARTBILL_MODE/);
+  });
 });

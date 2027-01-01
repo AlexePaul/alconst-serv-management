@@ -126,6 +126,14 @@ Testele e2e folosesc o bază de date separată (`alconst_test`), creată automat
   șterg; se arhivează (contractele se încheie), rămân în evidență cu tot istoricul și pot fi
   reactivate.
 
+**Facturare prin SmartBill**
+
+- **De facturat**: în fiecare lună, câte o factură gata completată pentru fiecare client, din
+  tarifele contractului; se emit una câte una sau toate odată, prin contul SmartBill al firmei.
+- **Facturi emise**: ce este de încasat și ce este restant, înregistrarea încasărilor, PDF,
+  trimitere pe email, stornare.
+- **Mod de probă**: totul poate fi încercat fără ca vreo factură să ajungă în SmartBill.
+
 **Etapa 3 – Task-uri, obligații și calendar**
 
 - **Obligații recurente**: activități care se repetă (deplasări, instruiri), cu frecvență

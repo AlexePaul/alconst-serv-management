@@ -56,6 +56,8 @@ model User {
   createdFolders       DocumentFolder[]        @relation("FolderCreatedBy")
   uploadedFiles        DocumentFile[]          @relation("FileUploadedBy")
   archivedFiles        DocumentFile[]          @relation("FileArchivedBy")
+  createdInvoices      Invoice[]
+  billingSkips         BillingSkip[]
 
   @@map("users")
 }
@@ -130,6 +132,12 @@ model Client {
   /// Nr. de ordine în Registrul Comerțului (ex. „J40/1234/2020”).
   tradeRegisterNumber    String?
   address                String?
+  /// Localitatea și județul sediului: obligatorii pe facturile trimise în e-Factura. Pentru
+  /// București, localitatea este sectorul (ex. „Sector 3”).
+  city                   String?
+  county                 String?
+  /// Plătitor de TVA. Null = încă neverificat (se află de la ANAF la prima factură).
+  isVatPayer             Boolean?
   contactPerson          String?
   email                  String?
   phone                  String?
@@ -158,6 +166,7 @@ model Client {
   transferRequests ClientTransferRequest[]
   documentFolders  DocumentFolder[]
   documentFiles    DocumentFile[]
+  invoices         Invoice[]
 
   @@index([name])
   @@map("clients")
@@ -266,8 +275,9 @@ model Contract {
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
 
-  client Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  fees   ContractFee[]
+  client       Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  fees         ContractFee[]
+  billingSkips BillingSkip[]
 
   @@index([clientId])
   @@index([status, endDate])
@@ -621,4 +631,87 @@ model WorkerHeartbeat {
   details   Json?
 
   @@map("worker_heartbeats")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Facturare (SmartBill)
+// ---------------------------------------------------------------------------------------------
+
+enum InvoiceKind {
+  INVOICE
+  /// Factura de stornare a alteia (`reversesId`).
+  STORNO
+}
+
+enum InvoiceState {
+  /// Cererea către SmartBill este în curs.
+  PENDING
+  ISSUED
+  /// SmartBill nu a răspuns clar: factura poate exista sau nu. Un om verifică și lămurește.
+  UNKNOWN
+  /// Scoasă din evidență: a fost anulată sau ștearsă direct în SmartBill.
+  VOID
+}
+
+/// O factură emisă prin SmartBill. Documentul fiscal este cel din SmartBill; aici se păstrează
+/// evidența: cui, pentru ce lună, cât și dacă s-a încasat.
+model Invoice {
+  /// Generat de interfață la deschiderea formularului: aceeași cerere repetată nu emite de două ori.
+  id                String       @id @db.Uuid
+  clientId          String       @db.Uuid
+  /// Denumirea clientului la data emiterii.
+  clientName        String
+  kind              InvoiceKind  @default(INVOICE)
+  state             InvoiceState @default(PENDING)
+  /// Emisă în modul de probă, fără SmartBill. Nu apare în modul real.
+  isDemo            Boolean      @default(false)
+  series            String
+  number            String?
+  issueDate         DateTime     @db.Date
+  dueDate           DateTime     @db.Date
+  /// Prima zi a lunii pentru care se facturează; null pentru facturile fără legătură cu o lună.
+  period            DateTime?    @db.Date
+  /// Contractele acoperite de factură în luna respectivă.
+  contractIds       String[]     @db.Uuid
+  /// Liniile, așa cum au fost trimise (`InvoiceLineDto[]`).
+  lines             Json
+  mentions          String?
+  /// Total cu TVA, în lei. Negativ la stornare.
+  total             Decimal      @db.Decimal(14, 2)
+  paidAmount        Decimal      @default(0) @db.Decimal(14, 2)
+  isPaid            Boolean      @default(false)
+  paymentsCheckedAt DateTime?
+  /// Adresa facturii în SmartBill (cere autentificare acolo).
+  documentUrl       String?
+  emailedTo         String?
+  emailedAt         DateTime?
+  reversesId        String?      @unique @db.Uuid
+  createdById       String?      @db.Uuid
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  createdBy  User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  reverses   Invoice? @relation("InvoiceReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy Invoice? @relation("InvoiceReversal")
+
+  @@unique([isDemo, series, number])
+  @@index([clientId, period])
+  @@index([isDemo, issueDate])
+  @@map("invoices")
+}
+
+/// „Nu facturez luna aceasta”: contractul nu mai apare la „De facturat” în luna respectivă.
+model BillingSkip {
+  contractId String   @db.Uuid
+  period     DateTime @db.Date
+  isDemo     Boolean  @default(false)
+  userId     String?  @db.Uuid
+  createdAt  DateTime @default(now())
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@id([contractId, period, isDemo])
+  @@map("billing_skips")
 }

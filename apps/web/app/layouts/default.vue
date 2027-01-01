@@ -3,6 +3,7 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 
 const { user, isAdmin } = useAuth()
 const route = useRoute()
+const { enabled: billingEnabled } = useBillingStatus()
 const { count: unread, startPolling } = useUnreadNotifications()
 
 /** Cu o parolă temporară, singura pagină disponibilă este „Contul meu”: meniul nu se afișează. */
@@ -26,6 +27,8 @@ const mainItems = computed<NavigationMenuItem[]>(() => [
   { label: 'Calendar', icon: 'i-lucide-calendar-days', to: '/calendar', onSelect: close },
   { label: 'Recurente', icon: 'i-lucide-repeat', to: '/obligatii', onSelect: close },
   { label: 'Clienți', icon: 'i-lucide-building-2', to: '/clienti', onSelect: close },
+  // Cât timp SmartBill nu este legat, doar administratorii văd pagina: ei o pot porni.
+  ...(billingEnabled.value || isAdmin.value ? [{ label: 'Facturi', icon: 'i-lucide-receipt-text', to: '/facturi', onSelect: close }] : []),
   { label: 'Documente', icon: 'i-lucide-folder-open', to: '/documente', onSelect: close },
   { label: 'Notificări', icon: 'i-lucide-bell', to: '/notificari', badge: unreadBadge.value, onSelect: close },
   { label: 'Ajutor', icon: 'i-lucide-circle-help', to: '/ajutor', onSelect: close }

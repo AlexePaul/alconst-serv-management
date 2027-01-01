@@ -54,6 +54,11 @@ services:
       S3_BUCKET: ${S3_BUCKET:-}
       S3_REGION: ${S3_REGION:-}
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
+      # Facturare prin SmartBill: off (implicit), demo sau live. Datele contului doar pentru `live`.
+      SMARTBILL_MODE: ${SMARTBILL_MODE:-off}
+      SMARTBILL_EMAIL: ${SMARTBILL_EMAIL:-}
+      SMARTBILL_TOKEN: ${SMARTBILL_TOKEN:-}
+      SMARTBILL_CIF: ${SMARTBILL_CIF:-}
     volumes:
       # Folosit doar cu FILES_STORAGE=local.
       - files-data:/data/files

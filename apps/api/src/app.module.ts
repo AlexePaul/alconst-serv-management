@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ActivityModule } from './activity/activity.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { RolesGuard } from './auth/roles.guard.js';
+import { BillingModule } from './billing/billing.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { ClientsModule } from './clients/clients.module.js';
 import { SessionAuthGuard } from './auth/session-auth.guard.js';
@@ -42,6 +43,7 @@ import { UsersModule } from './users/users.module.js';
     ClientsModule,
     TasksModule,
     DocumentsModule,
+    BillingModule,
   ],
   controllers: [HealthController, SystemController],
   providers: [

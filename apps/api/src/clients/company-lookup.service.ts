@@ -6,7 +6,7 @@ import { AppException } from '../common/app.exception.js';
 const ANAF_URL = 'https://webservicesp.anaf.ro/api/PlatitorTvaRest/v9/tva';
 const TIMEOUT_MS = 8_000;
 
-interface AnafCompany {
+export interface AnafCompany {
   date_generale?: { cui?: number; denumire?: string; adresa?: string; nrRegCom?: string };
   inregistrare_scop_Tva?: { scpTVA?: boolean };
   stare_inactiv?: { statusInactivi?: boolean };
@@ -44,6 +44,26 @@ function formatAddress(company: AnafCompany): string | null {
   ].filter(Boolean);
   const address = parts.length > 0 ? parts.join(', ') : clean(company.date_generale?.adresa);
   return address ? address.slice(0, 500) : null;
+}
+
+/**
+ * Localitatea și județul, în forma cerută de e-Factura: fără „Mun.”, iar la București sectorul
+ * drept localitate („Sector 6 Mun. București” → „Sector 6”).
+ */
+export function fiscalPlace(company: AnafCompany): { city: string | null; county: string | null } {
+  const city = clean(company.adresa_sediu_social?.sdenumire_Localitate);
+  const county = clean(company.adresa_sediu_social?.sdenumire_Judet);
+  if (/bucurești/i.test(county)) {
+    const sector = /sector(?:ul)?\s*(\d)/i.exec(city)?.[1];
+    return { city: sector ? `Sector ${sector}` : city || null, county: 'București' };
+  }
+  const titleCounty = county
+    .toLocaleLowerCase('ro')
+    .replace(/(^|[\s-])\p{L}/gu, (start) => start.toLocaleUpperCase('ro'));
+  return {
+    city: city.replace(/^(mun\.|municipiul|orș\.|orașul|oraș)\s+/i, '') || null,
+    county: titleCounty || null,
+  };
 }
 
 /** Completează datele unui client nou după CUI, ca să nu fie scrise de mână. */
@@ -87,6 +107,8 @@ export class CompanyLookupService {
       name: name.slice(0, 200),
       address: formatAddress(found),
       tradeRegisterNumber: clean(found.date_generale?.nrRegCom).slice(0, 50) || null,
+      ...fiscalPlace(found),
+      isVatPayer: vatPayer,
       inactive: found.stare_inactiv?.statusInactivi === true,
     };
   }
