@@ -257,7 +257,13 @@ export class MaintenanceService {
                 {
                   task: {
                     status: { in: ['TODO', 'IN_PROGRESS'] },
-                    OR: [{ assigneeId: user.id }, { assigneeId: null }],
+                    // Ale mele, ale nimănui sau ale unui coleg cu contul dezactivat (reamintirile
+                    // lui ajung la responsabilii clientului sau la administratori).
+                    OR: [
+                      { assigneeId: user.id },
+                      { assigneeId: null },
+                      { assignee: { isActive: false } },
+                    ],
                   },
                 },
               ],

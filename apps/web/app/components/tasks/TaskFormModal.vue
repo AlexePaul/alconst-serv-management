@@ -141,7 +141,8 @@ watch(open, (isOpen) => {
 /** Cel care execută task-ul unui client al altcuiva poate cere să preia definitiv clientul. */
 const canRequestTakeover = computed(() => {
   const task = props.task
-  return Boolean(task?.isCover && task.client?.responsibles.length && task.assignee?.id === user.value?.id && !isAdmin.value)
+  // Doar după ce a făcut deplasarea: până atunci serverul refuză cererea.
+  return Boolean(task?.isCover && task.status === 'DONE' && task.client?.responsibles.length && task.assignee?.id === user.value?.id && !isAdmin.value)
 })
 const takeoverFrom = ref<string>()
 const takeoverLoading = ref(false)

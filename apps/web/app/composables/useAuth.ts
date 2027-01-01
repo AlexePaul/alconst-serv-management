@@ -47,6 +47,8 @@ export function useAuth() {
       method: 'POST',
       body: { currentPassword, newPassword }
     })
+    // Schimbarea parolei scoate toate dispozitivele de la notificări; acesta se abonează la loc.
+    await usePushNotifications().refresh().catch(() => {})
   }
 
   return { user, loaded, isAdmin, fullName, fetchUser, login, logout, changePassword }

@@ -165,6 +165,8 @@ export class AuthService {
         data: { passwordHash, mustChangePassword: false, passwordChangedAt: new Date() },
       });
       await tx.session.deleteMany({ where: { userId: record.userId } });
+      // Ca la orice revocare a sesiunilor: un telefon pierdut nu mai primește notificări.
+      await tx.pushSubscription.deleteMany({ where: { userId: record.userId } });
       return true;
     });
     if (!consumed) throw invalid();

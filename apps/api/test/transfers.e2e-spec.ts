@@ -296,6 +296,14 @@ describe('Predarea definitivă a unui client (e2e)', () => {
     expect(
       (await get(`/api/tasks/${visit.id}`, admin.cookie).expect(200)).body.assignee,
     ).toBeNull();
+
+    // Primul responsabil pus din nou primește ce a rămas al nimănui.
+    await put(`/api/clients/${clientId}/responsibles`, admin.cookie, { userIds: [dan.id] }).expect(
+      200,
+    );
+    expect((await get(`/api/tasks/${visit.id}`, dan.cookie).expect(200)).body.assignee.id).toBe(
+      dan.id,
+    );
   });
 
   it('după predare, cel care a făcut o deplasare o mai poate corecta doar o zi', async () => {
@@ -314,6 +322,9 @@ describe('Predarea definitivă a unui client (e2e)', () => {
     await get(`/api/tasks/${visit.id}`, ana.cookie).expect(200);
     await patch(`/api/tasks/${visit.id}`, ana.cookie, { status: 'TODO' }).expect(403);
     await patch(`/api/tasks/${visit.id}`, ana.cookie, { clientEmployeeCount: 999 }).expect(403);
+    // Fișele și observațiile rămân oricând; bifa de fișe nu mai poate fi scoasă.
+    await patch(`/api/tasks/${visit.id}`, ana.cookie, { sheetsCompleted: true }).expect(200);
+    await patch(`/api/tasks/${visit.id}`, ana.cookie, { sheetsCompleted: false }).expect(403);
     await patch(`/api/tasks/${visit.id}`, dan.cookie, { notes: 'Verificat' }).expect(200);
   });
 });

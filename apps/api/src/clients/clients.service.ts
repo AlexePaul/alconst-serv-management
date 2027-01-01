@@ -275,6 +275,26 @@ export class ClientsService {
     } satisfies Prisma.TaskWhereInput;
     const movedTasks =
       removed.length > 0 ? await this.prisma.db.task.count({ where: openTasks }) : 0;
+    // Un client care nu avea pe nimeni: primul responsabil primește ce a rămas neatribuit.
+    const orphaned =
+      previous.length === 0 && heir
+        ? [
+            this.prisma.db.obligation.updateMany({
+              where: { clientId: id, assigneeId: null },
+              data: { assigneeId: heir },
+            }),
+            this.prisma.db.task.updateMany({
+              where: { clientId: id, assigneeId: null, status: { in: ['TODO', 'IN_PROGRESS'] } },
+              data: { assigneeId: heir },
+            }),
+          ]
+        : [];
+    const orphanedTasks =
+      orphaned.length > 0
+        ? await this.prisma.db.task.count({
+            where: { clientId: id, assigneeId: null, status: { in: ['TODO', 'IN_PROGRESS'] } },
+          })
+        : 0;
     const handOver =
       removed.length > 0
         ? [
@@ -295,6 +315,7 @@ export class ClientsService {
         skipDuplicates: true,
       }),
       ...handOver,
+      ...orphaned,
     ]);
     await this.activity.log({
       action: 'client.responsibles_updated',
@@ -310,7 +331,7 @@ export class ClientsService {
       userIds.filter((userId) => !previous.includes(userId)),
       removed,
       heir,
-      movedTasks,
+      movedTasks + orphanedTasks,
       auth.user.id,
     );
     return this.get(id, auth);
@@ -457,6 +478,18 @@ export class ClientsService {
             : client.name,
         link: `/clienti/${client.id}`,
         emailMessage: 'Un administrator te-a făcut responsabil de un client.',
+      });
+    }
+    // Un responsabil care era deja pe client și primește acum deplasările celui scos.
+    if (heir && heir !== actorId && !added.includes(heir) && movedTasks > 0) {
+      await this.notifications.notify({
+        userId: heir,
+        type: 'CLIENT_TRANSFERRED',
+        subjectId: client.id,
+        title: 'Ai primit activitățile unui coleg',
+        body: `${client.name} · ${movedTasks === 1 ? '1 activitate de făcut' : `${movedTasks} activități de făcut`}`,
+        link: `/clienti/${client.id}`,
+        emailMessage: 'Un administrator a schimbat responsabilii unuia dintre clienții tăi.',
       });
     }
     for (const userId of removed) {

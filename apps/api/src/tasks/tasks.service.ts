@@ -200,7 +200,7 @@ export class TasksService {
   ): Promise<TaskDto> {
     const before = await this.find(id, auth);
     await this.assertCoverChanges(before, dto, auth);
-    await this.assertNotPastWork(before, auth);
+    await this.assertNotPastWork(before, dto, auth);
 
     // Schimbarea clientului invalidează punctul de lucru, dacă nu este trimis unul nou.
     const clientId = dto.clientId !== undefined ? dto.clientId : before.clientId;
@@ -324,8 +324,27 @@ export class TasksService {
    * deplasări vechi sau schimba numărul de angajați al unui client care nu mai este al lui.
    * Prima zi rămâne liberă pentru „Anulează” și pentru confirmarea fișelor.
    */
-  private async assertNotPastWork(before: TaskRow, auth: AuthContext): Promise<void> {
+  private async assertNotPastWork(
+    before: TaskRow,
+    dto: UpdateTaskDto,
+    auth: AuthContext,
+  ): Promise<void> {
     if (before.status !== 'DONE' && before.status !== 'CANCELLED') return;
+    // Observațiile și confirmarea fișelor rămân oricând la îndemână: altfel deplasarea ar rămâne
+    // semnalată „fără fișe” fără ieșire. Formularul trimite toate câmpurile, deci contează ce
+    // se schimbă, nu ce este trimis.
+    const changes = [
+      dto.status !== undefined && dto.status !== before.status,
+      dto.clientEmployeeCount !== undefined,
+      dto.dueDate !== undefined && dto.dueDate !== formatDateOnly(before.dueDate),
+      dto.startTime !== undefined && dto.startTime !== before.startTime,
+      dto.endTime !== undefined && dto.endTime !== before.endTime,
+      dto.assigneeId !== undefined && dto.assigneeId !== before.assigneeId,
+      dto.clientConfirmed !== undefined &&
+        dto.clientConfirmed !== (before.clientConfirmedAt !== null),
+      dto.sheetsCompleted === false && before.sheetsCompletedAt !== null,
+    ];
+    if (!changes.some(Boolean)) return;
     if (!before.clientId || (await this.access.ownsClient(before.clientId, auth.user))) return;
     const closedAt = before.completedAt ?? before.updatedAt;
     if (Date.now() - closedAt.getTime() > PAST_WORK_EDIT_MS) {
