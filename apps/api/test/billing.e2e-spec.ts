@@ -129,6 +129,31 @@ describe('Facturarea prin SmartBill (e2e)', () => {
     expect((await due(admin)).items).toHaveLength(1);
   });
 
+  it('deplasările se facturează o singură dată, chiar cu două contracte „la deplasare”', async () => {
+    const visitFee = { description: 'Deplasare', amount: 150, frequencyUnit: 'VISIT' };
+    for (const number of ['13/2026', '14/2026']) {
+      await post('/api/contracts', ana, {
+        clientId,
+        number,
+        startDate: addMonths(month, -2),
+        fees: [visitFee],
+      }).expect(201);
+    }
+    await t.prisma.db.task.create({
+      data: {
+        title: 'Deplasare',
+        searchText: 'deplasare',
+        kind: 'VISIT',
+        status: 'DONE',
+        dueDate: new Date(`${today}T00:00:00Z`),
+        completedAt: new Date(`${today}T10:00:00Z`),
+        clientId,
+      },
+    });
+    const [item] = (await due()).items;
+    expect(item?.lines.filter((line) => line.unitPrice === 150)).toMatchObject([{ quantity: 1 }]);
+  });
+
   it('emite factura cu datele cerute de e-Factura și o scoate de la „De facturat”', async () => {
     const invoice = await issue({ sendEmail: true });
     expect(invoice).toMatchObject({
@@ -224,21 +249,31 @@ describe('Facturarea prin SmartBill (e2e)', () => {
 
   it('înregistrează încasări parțiale și nu acceptă mai mult decât restul', async () => {
     const invoice = await issue();
-    const pay = (amount: number, method = 'TRANSFER') =>
-      post(`/api/invoices/${invoice.id}/payments`, ana, { amount, method, date: today });
-    expect((await pay(100).expect(201)).body).toMatchObject({ paidAmount: 100, status: 'UNPAID' });
+    const pay = (amount: number, method = 'TRANSFER', expectedPaid = 100) =>
+      post(`/api/invoices/${invoice.id}/payments`, ana, {
+        amount,
+        method,
+        date: today,
+        expectedPaid,
+      });
+    expect((await pay(100, 'TRANSFER', 0).expect(201)).body).toMatchObject({
+      paidAmount: 100,
+      status: 'UNPAID',
+    });
+    // Aceeași cerere, trimisă din nou după un răspuns pierdut, nu se înregistrează a doua oară.
+    await pay(100, 'TRANSFER', 0).expect(409);
     await pay(200).expect(409);
     expect((await pay(142, 'RECEIPT').expect(201)).body).toMatchObject({ status: 'PAID' });
     expect(smartbill.calls('/payment').map((call) => call.body)).toMatchObject([
       { type: 'Ordin plata', value: 100, isCash: false },
       { type: 'Chitanta', value: 142, isCash: true, seriesName: 'CH' },
     ]);
-    await pay(1).expect(409);
+    await pay(1, 'TRANSFER', 242).expect(409);
   });
 
   it('o încasare cu răspuns neclar este recunoscută din situația SmartBill', async () => {
     const invoice = await issue();
-    const body = { amount: 242, method: 'CARD', date: today };
+    const body = { amount: 242, method: 'CARD', date: today, expectedPaid: 0 };
     smartbill.next = { status: 504, body: '' };
     await post(`/api/invoices/${invoice.id}/payments`, ana, body).expect(409);
     smartbill.next = { status: 504, body: '', apply: true };

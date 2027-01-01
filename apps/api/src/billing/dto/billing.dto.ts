@@ -183,6 +183,14 @@ export class RecordPaymentDto {
 
   @IsDateOnly('Data încasării')
   date: string;
+
+  /**
+   * Cât era încasat când utilizatorul a deschis fereastra. Dacă între timp s-a schimbat (de
+   * exemplu aceeași cerere, trimisă a doua oară după un răspuns pierdut), încasarea nu se repetă.
+   */
+  @IsNumber({}, { message: 'Suma încasată până acum nu este validă.' })
+  @Min(0, { message: 'Suma încasată până acum nu este validă.' })
+  expectedPaid: number;
 }
 
 export class SendInvoiceEmailDto {

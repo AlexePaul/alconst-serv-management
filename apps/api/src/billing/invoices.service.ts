@@ -68,7 +68,11 @@ function label(row: { series: string; number: string | null }): string {
 @Injectable()
 export class InvoicesService {
   private readonly logger = new Logger(InvoicesService.name);
-  private syncing: Promise<number> | null = null;
+  private syncing: Promise<number> = Promise.resolve(0);
+  /** Documentele a căror cerere către SmartBill este încă în curs, în acest proces. */
+  private readonly inFlight = new Set<string>();
+  /** Facturile pentru care se înregistrează chiar acum o încasare. */
+  private readonly paying = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -195,6 +199,7 @@ export class InvoicesService {
     await this.reserve(dto, customer, settings, total, auth);
 
     let document: IssuedDocument;
+    this.inFlight.add(dto.id);
     try {
       document = await this.gateway.createInvoice({
         client: this.toInvoiceClient(customer),
@@ -209,6 +214,8 @@ export class InvoicesService {
       });
     } catch (error) {
       throw await this.failedDocument(dto.id, error);
+    } finally {
+      this.inFlight.delete(dto.id);
     }
     const row = await this.markIssued(dto.id, document);
     await this.log('invoice.issued', row, auth, client, { total });
@@ -399,6 +406,7 @@ export class InvoicesService {
     }
 
     let document: IssuedDocument;
+    this.inFlight.add(stornoId);
     try {
       document = await this.gateway.reverseInvoice(
         { series: original.series, number: original.number },
@@ -406,6 +414,8 @@ export class InvoicesService {
       );
     } catch (error) {
       throw await this.failedDocument(stornoId, error);
+    } finally {
+      this.inFlight.delete(stornoId);
     }
     const row = await this.markIssued(stornoId, document);
     await this.log('invoice.reversed', row, auth, client, { reverses: label(original) });
@@ -438,7 +448,31 @@ export class InvoicesService {
     }
 
     // Situația la zi: poate contabila a înregistrat deja încasarea direct în SmartBill.
+    if (this.paying.has(id)) {
+      throw AppException.conflict('O încasare pentru această factură se înregistrează chiar acum.');
+    }
+    this.paying.add(id);
+    try {
+      return await this.pay(found, dto, settings, auth, client);
+    } finally {
+      this.paying.delete(id);
+    }
+  }
+
+  private async pay(
+    found: Row & { number: string },
+    dto: RecordPaymentDto,
+    settings: BillingSettingsDto,
+    auth: AuthContext,
+    client: ClientInfo,
+  ): Promise<InvoiceDto> {
+    const id = found.id;
     const before = await this.call(() => this.refreshPayments(found));
+    if (roundMoney(before.paid) !== roundMoney(dto.expectedPaid)) {
+      throw AppException.conflict(
+        `Între timp, pe factură s-au încasat ${before.paid.toFixed(2)} lei. Verifică suma rămasă înainte să înregistrezi.`,
+      );
+    }
     const left = roundMoney(before.total - before.paid);
     if (dto.amount > left) {
       const message =
@@ -494,11 +528,9 @@ export class InvoicesService {
   async sync(auth: AuthContext): Promise<number> {
     this.settings.assertEnabled();
     // O singură recitire la un moment dat, oricâți utilizatori deschid pagina.
-    if (this.syncing) return this.syncing;
-    this.syncing = this.runSync(auth).finally(() => {
-      this.syncing = null;
-    });
-    return this.syncing;
+    const run = this.syncing.catch(() => 0).then(() => this.runSync(auth));
+    this.syncing = run;
+    return run;
   }
 
   private async runSync(auth: AuthContext): Promise<number> {
@@ -525,7 +557,8 @@ export class InvoicesService {
         if (status.paid !== row.paidAmount.toNumber()) changed++;
       } catch (error) {
         if (!(error instanceof SmartbillError)) throw error;
-        if (error.outcome === 'unknown') break; // SmartBill nu răspunde: nu insistăm.
+        // SmartBill nu răspunde sau a blocat contul: nu insistăm.
+        if (error.outcome === 'unknown' || error.blocked) break;
         // O factură ștearsă direct în SmartBill nu trebuie să blocheze restul.
         await this.prisma.db.invoice.update({
           where: { id: row.id },
@@ -719,6 +752,8 @@ export class InvoicesService {
 
   private statusOf(row: Row): InvoiceStatus {
     if (row.state === 'PENDING') {
+      // Cât timp cererea așteaptă încă la SmartBill, nimeni nu o poate declara „inexistentă”.
+      if (this.inFlight.has(row.id)) return 'PENDING';
       return Date.now() - row.createdAt.getTime() > STALE_PENDING_MS ? 'UNKNOWN' : 'PENDING';
     }
     if (row.state !== 'ISSUED') return row.state;

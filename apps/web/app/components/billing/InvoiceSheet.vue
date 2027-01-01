@@ -16,6 +16,7 @@ const busy = ref<'reverse' | 'void' | 'email' | 'resolve' | null>(null)
 const paymentOpen = ref(false)
 const reverseOpen = ref(false)
 const voidOpen = ref(false)
+const missingOpen = ref(false)
 const emailing = ref(false)
 const email = ref('')
 const foundNumber = ref('')
@@ -74,6 +75,11 @@ async function sendEmail() {
   if (!id || !email.value.trim()) return
   const sent = await run('email', () => api<InvoiceDto>(`/invoices/${id}/email`, { method: 'POST', body: { to: email.value } }), 'Factura a fost trimisă')
   if (sent) emailing.value = false
+}
+
+async function resolveMissing() {
+  await resolve(false)
+  missingOpen.value = false
 }
 
 async function resolve(exists: boolean) {
@@ -157,13 +163,13 @@ const more = computed<DropdownMenuItem[][]>(() => {
           </div>
         </UFormField>
         <UButton
-          label="Nu există, o emit din nou"
+          label="Nu există în SmartBill"
           color="neutral"
           variant="outline"
           block
           class="mt-3"
           :disabled="busy === 'resolve'"
-          @click="resolve(false)"
+          @click="missingOpen = true"
         />
       </div>
 
@@ -318,6 +324,15 @@ const more = computed<DropdownMenuItem[][]>(() => {
     color="error"
     :loading="busy === 'reverse'"
     @confirm="reverse"
+  />
+  <ConfirmDialog
+    v-model:open="missingOpen"
+    title="Ai căutat în SmartBill și nu există?"
+    :description="`Încercarea se șterge de aici, iar ${invoice?.client.name ?? 'clientul'} poate fi facturat din nou. Dacă factura există totuși în SmartBill, clientul ajunge cu două facturi.`"
+    confirm-label="Nu există, șterge încercarea"
+    color="warning"
+    :loading="busy === 'resolve'"
+    @confirm="resolveMissing"
   />
   <ConfirmDialog
     v-model:open="voidOpen"

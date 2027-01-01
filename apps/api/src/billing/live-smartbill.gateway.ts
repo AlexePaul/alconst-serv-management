@@ -187,7 +187,8 @@ export class LiveSmartbillGateway extends SmartbillGateway {
   }
 
   private issued(body: Record<string, unknown>): IssuedDocument {
-    const { series, number, documentUrl } = body;
+    const { series, number } = body;
+    const documentUrl = body.documentUrl ?? body.url;
     if (typeof series !== 'string' || typeof number !== 'string' || !series || !number) {
       throw new SmartbillError('unknown', 'SmartBill nu a trimis numărul facturii.');
     }
@@ -221,6 +222,7 @@ export class LiveSmartbillGateway extends SmartbillGateway {
       throw new SmartbillError(
         'rejected',
         'SmartBill nu recunoaște contul aplicației. Un administrator trebuie să verifice emailul, tokenul și CIF-ul.',
+        true,
       );
     }
     if (response.status === 403 || response.status === 429) {
@@ -228,9 +230,13 @@ export class LiveSmartbillGateway extends SmartbillGateway {
         'rejected',
         errorText ??
           'SmartBill a blocat temporar cererile aplicației. Încearcă din nou peste 10 minute.',
+        true,
       );
     }
-    if (response.status >= 500 || (response.ok && !errorText)) {
+    // Refuz clar doar când îl spune SmartBill (mesajul lui) sau codul nu lasă loc de îndoială.
+    // Orice altceva (408 sau 409 de la un proxy, HTML) poate însemna că cererea a ajuns totuși.
+    const clearRefusal = errorText !== null || [400, 404, 405, 415, 422].includes(response.status);
+    if (!clearRefusal) {
       throw new SmartbillError('unknown', 'SmartBill nu a răspuns clar.');
     }
     throw new SmartbillError('rejected', `SmartBill: ${errorText ?? 'cererea a fost refuzată.'}`);

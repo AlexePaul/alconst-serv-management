@@ -43,13 +43,22 @@ async function save() {
   try {
     const saved = await api<InvoiceDto>(`/invoices/${props.invoice.id}/payments`, {
       method: 'POST',
-      body: { amount: amount.value, method: method.value, date: date.value }
+      body: { amount: amount.value, method: method.value, date: date.value, expectedPaid: props.invoice.paidAmount }
     })
     toast.add({ title: 'Încasarea a fost înregistrată', description: saved.client.name, color: 'success', icon: 'i-lucide-check' })
     emit('saved', saved)
     open.value = false
   } catch (error) {
     errorMessage.value = apiErrorMessage(error)
+    // Poate încasarea a ajuns totuși sau a notat-o altcineva: se arată situația la zi.
+    try {
+      const fresh = await api<InvoiceDto>(`/invoices/${props.invoice.id}`)
+      emit('saved', fresh)
+      if (fresh.status !== 'UNPAID' && fresh.status !== 'OVERDUE') open.value = false
+      else amount.value = roundMoney(fresh.total - fresh.paidAmount)
+    } catch {
+      // Rămâne mesajul de mai sus.
+    }
   } finally {
     loading.value = false
   }

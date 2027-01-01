@@ -70,6 +70,8 @@ export class SmartbillError extends Error {
   constructor(
     readonly outcome: 'rejected' | 'unknown',
     message: string,
+    /** SmartBill nu primește cererile aplicației (cont greșit sau blocat): nu se insistă. */
+    readonly blocked = false,
   ) {
     super(message);
   }

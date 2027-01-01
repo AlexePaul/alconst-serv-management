@@ -134,7 +134,12 @@ export class DueService {
     for (const client of clients) {
       const open: { id: string; number: string | null; lines: InvoiceLineDto[]; skip: boolean }[] =
         [];
+      // Deplasările se facturează o singură dată, pe primul contract care are tarif „la deplasare”,
+      // chiar dacă clientul are mai multe astfel de contracte.
+      let visitsLeft = visitCounts.get(client.id) ?? 0;
       for (const contract of client.contracts) {
+        const visits = visitsLeft;
+        if (contract.fees.some((fee) => fee.frequencyUnit === 'VISIT')) visitsLeft = 0;
         if (invoiced.has(contract.id)) continue;
         const dates = {
           status: contract.status,
@@ -142,7 +147,7 @@ export class DueService {
           endDate: contract.endDate ? formatDateOnly(contract.endDate) : null,
         };
         const lines = contract.fees.flatMap((fee): InvoiceLineDto[] => {
-          const quantity = feeQuantity(fee, dates, month, visitCounts.get(client.id) ?? 0);
+          const quantity = feeQuantity(fee, dates, month, visits);
           const unitPrice = fee.amount.toNumber();
           if (quantity === 0 || unitPrice === 0) return [];
           const label = [fee.service?.name, fee.description].filter(Boolean).join(', ');
