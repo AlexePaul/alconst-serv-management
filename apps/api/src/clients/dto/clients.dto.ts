@@ -1,4 +1,4 @@
-import { PartialType } from '@nestjs/mapped-types';
+import { PartialType, PickType } from '@nestjs/mapped-types';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -78,6 +78,8 @@ export class CreateClientDto {
   @IsUUID('all', { each: true, message: 'Responsabil invalid.' })
   responsibleIds?: string[];
 }
+
+export class CompanyLookupParams extends PickType(CreateClientDto, ['cui']) {}
 
 export class UpdateClientDto extends PartialType(CreateClientDto, NULL_IS_A_VALUE) {}
 

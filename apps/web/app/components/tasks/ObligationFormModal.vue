@@ -58,12 +58,19 @@ const state = reactive<Partial<Schema>>({})
 const form = useTemplateRef('form')
 const { loading, errorMessage, submit, reset } = useFormSubmit(form)
 
+const detailsOpen = ref(false)
+
+/** Un câmp greșit poate fi strâns sub „Mai multe detalii”. */
+function onFormError() {
+  detailsOpen.value = true
+  scrollToFirstError()
+}
+
 const { data: users } = useUserOptions()
 const assigneeItems = computed(() => [
   { label: 'Fără responsabil', value: NONE },
   ...users.value.map(option => ({ label: `${option.firstName} ${option.lastName}`, value: option.id }))
 ])
-const kindItems = TASK_KINDS.map(kind => ({ label: TASK_KIND_LABELS[kind], value: kind }))
 const priorityItems = TASK_PRIORITIES.map(priority => ({ label: TASK_PRIORITY_LABELS[priority], value: priority }))
 const presetItems = [
   ...RECURRENCE_PRESETS.map(preset => ({ label: preset.label, value: preset.value as string })),
@@ -154,11 +161,12 @@ const preview = computed(() => {
 watch(open, (isOpen) => {
   if (!isOpen) return
   reset()
+  detailsOpen.value = props.obligation !== null
   const obligation = props.obligation
   const preset = obligation ? recurrencePresetFor(obligation.recurrenceUnit, obligation.recurrenceInterval) : 'MONTH:1'
   const isCustom = preset === CUSTOM_RECURRENCE
   Object.assign(state, {
-    title: obligation?.title ?? '',
+    title: obligation?.title ?? TASK_KIND_LABELS.VISIT,
     kind: obligation?.kind ?? 'VISIT',
     clientId: obligation?.client?.id ?? props.defaults?.clientId,
     assigneeId: obligation ? (obligation.assignee?.id ?? NONE) : (user.value?.id ?? NONE),
@@ -210,7 +218,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
   <UModal
     v-model:open="open"
     :title="isEdit ? 'Modifică activitatea recurentă' : 'Adaugă activitate recurentă'"
-    description="Ceva care se repetă, de exemplu o deplasare lunară. Aplicația o pune singură în lista „De făcut”, de fiecare dată."
+    description="Aplicația o pune singură în lista „De făcut”, de fiecare dată."
     :dismissible="!loading"
     :ui="{ content: 'sm:max-w-2xl' }"
   >
@@ -222,50 +230,32 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         :state="state"
         class="space-y-5"
         @submit="onSubmit"
-        @error="scrollToFirstError()"
+        @error="onFormError"
       >
         <FormError :message="errorMessage" />
 
-        <UFormField label="Titlu" name="title" required>
-          <UInput v-model="state.title" placeholder="ex. Deplasare lunară, instruire periodică" class="w-full" />
+        <TasksKindToggle v-model:kind="state.kind" v-model:title="state.title" />
+
+        <UFormField
+          v-if="state.kind !== 'VISIT'"
+          label="Ce se repetă"
+          name="title"
+          required
+        >
+          <UInput v-model="state.title" placeholder="ex. Verificare stingătoare, raport lunar" class="w-full" />
+        </UFormField>
+
+        <UFormField label="Client" name="clientId">
+          <ClientsClientSelect
+            v-model="state.clientId"
+            :placeholder="state.kind === 'VISIT' ? 'Alege clientul' : 'Fără client'"
+            clearable
+            :initial-label="obligation?.client?.name ?? defaults?.clientName"
+          />
         </UFormField>
 
         <div class="grid gap-5 sm:grid-cols-2">
-          <UFormField label="Tip" name="kind">
-            <USelect v-model="state.kind" :items="kindItems" class="w-full" />
-          </UFormField>
-          <UFormField label="Prioritate" name="priority">
-            <USelect v-model="state.priority" :items="priorityItems" class="w-full" />
-          </UFormField>
-        </div>
-
-        <div class="grid gap-5 sm:grid-cols-2">
-          <UFormField label="Client" name="clientId">
-            <ClientsClientSelect
-              v-model="state.clientId"
-              placeholder="Fără client"
-              clearable
-              :initial-label="obligation?.client?.name ?? defaults?.clientName"
-            />
-          </UFormField>
-          <UFormField label="Punct de lucru" name="locationId">
-            <USelect
-              v-model="state.locationId"
-              :items="locationItems"
-              :disabled="!state.clientId"
-              class="w-full"
-            />
-          </UFormField>
-        </div>
-
-        <UFormField label="Responsabil" name="assigneeId" help="Persoana care o are de făcut și primește reamintirile.">
-          <USelect v-model="state.assigneeId" :items="assigneeItems" class="w-full sm:w-72" />
-        </UFormField>
-
-        <USeparator label="Frecvență" />
-
-        <div class="grid gap-5 sm:grid-cols-2">
-          <UFormField label="Se repetă" name="preset" required>
+          <UFormField label="Cât de des" name="preset" required>
             <USelect v-model="state.preset" :items="presetItems" class="w-full" />
           </UFormField>
           <UFormField v-if="state.preset === CUSTOM_RECURRENCE" label="La fiecare" name="customInterval">
@@ -298,56 +288,90 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
           />
         </UFormField>
 
-        <div class="grid gap-5 sm:grid-cols-2">
-          <UFormField
-            label="Prima dată"
-            name="startDate"
-            required
-            help="Următoarele se calculează de la această dată (aceeași zi din lună sau din săptămână)."
-          >
-            <UInput v-model="state.startDate" type="date" class="w-full" />
-          </UFormField>
-          <UFormField label="Se încheie la" name="endDate" help="Lasă gol dacă nu are sfârșit.">
-            <UInput v-model="state.endDate" type="date" class="w-full" />
-          </UFormField>
-        </div>
-
         <UFormField
-          v-if="periodName"
-          name="dueWithinPeriod"
-          :help="state.dueWithinPeriod
-            ? `Data este doar ziua planificată. Devine restanță abia dacă nu a fost făcută până la sfârșitul ${periodName}.`
-            : 'Devine restanță din ziua următoare termenului.'"
+          label="Prima dată"
+          name="startDate"
+          required
+          help="Următoarele se calculează de la această dată."
         >
-          <USwitch v-model="state.dueWithinPeriod" :label="`Poate fi făcută oricând în ${periodName === 'lunii' ? 'luna' : 'săptămâna'} respectivă`" />
+          <UInput v-model="state.startDate" type="date" class="w-full" />
         </UFormField>
-
-        <div class="grid grid-cols-2 gap-5">
-          <UFormField label="De la ora" name="startTime" help="Opțional. Fiecare deplasare poate fi mutată apoi separat.">
-            <UInput v-model="state.startTime" type="time" class="w-full" />
-          </UFormField>
-          <UFormField label="Până la ora" name="endTime">
-            <UInput v-model="state.endTime" type="time" class="w-full" />
-          </UFormField>
-        </div>
 
         <div v-if="preview.length > 0" class="rounded-lg bg-elevated/60 px-4 py-3 text-sm">
           <p class="text-muted">
             Următoarele date planificate
           </p>
           <p class="mt-0.5 font-medium text-highlighted">
-            {{ preview.map(formatDate).join(' · ') }}
+            {{ preview.map(formatDate).join(', ') }}
           </p>
         </div>
 
-        <UFormField label="Descriere" name="description" help="Apare la fiecare activitate din listă.">
-          <UTextarea
-            v-model="state.description"
-            :rows="2"
-            autoresize
-            class="w-full"
+        <UCollapsible v-model:open="detailsOpen" class="space-y-5">
+          <UButton
+            color="neutral"
+            variant="soft"
+            block
+            trailing-icon="i-lucide-chevron-down"
+            label="Mai multe detalii"
+            class="justify-between"
+            :ui="{ trailingIcon: detailsOpen ? 'rotate-180 transition-transform' : 'transition-transform' }"
           />
-        </UFormField>
+          <template #content>
+            <div class="space-y-5">
+              <UFormField
+                v-if="state.kind === 'VISIT'"
+                label="Titlu"
+                name="title"
+                required
+              >
+                <UInput v-model="state.title" class="w-full" />
+              </UFormField>
+              <UFormField v-if="locationItems.length > 1" label="Punct de lucru" name="locationId">
+                <USelect v-model="state.locationId" :items="locationItems" class="w-full" />
+              </UFormField>
+              <div class="grid gap-5 sm:grid-cols-2">
+                <UFormField label="Responsabil" name="assigneeId" help="Persoana care o are de făcut și primește reamintirile.">
+                  <USelect v-model="state.assigneeId" :items="assigneeItems" class="w-full" />
+                </UFormField>
+                <UFormField label="Prioritate" name="priority">
+                  <USelect v-model="state.priority" :items="priorityItems" class="w-full" />
+                </UFormField>
+              </div>
+
+              <div class="grid grid-cols-2 gap-5">
+                <UFormField label="De la ora" name="startTime" help="Opțional. Fiecare deplasare poate fi mutată apoi separat.">
+                  <UInput v-model="state.startTime" type="time" class="w-full" />
+                </UFormField>
+                <UFormField label="Până la ora" name="endTime">
+                  <UInput v-model="state.endTime" type="time" class="w-full" />
+                </UFormField>
+              </div>
+
+              <UFormField
+                v-if="periodName"
+                name="dueWithinPeriod"
+                :help="state.dueWithinPeriod
+                  ? `Data este doar ziua planificată. Devine restanță abia dacă nu a fost făcută până la sfârșitul ${periodName}.`
+                  : 'Devine restanță din ziua următoare termenului.'"
+              >
+                <USwitch v-model="state.dueWithinPeriod" :label="`Poate fi făcută oricând în ${periodName === 'lunii' ? 'luna' : 'săptămâna'} respectivă`" />
+              </UFormField>
+
+              <UFormField label="Se încheie la" name="endDate" help="Lasă gol dacă nu are sfârșit.">
+                <UInput v-model="state.endDate" type="date" class="w-full" />
+              </UFormField>
+
+              <UFormField label="Descriere" name="description" help="Apare la fiecare activitate din listă.">
+                <UTextarea
+                  v-model="state.description"
+                  :rows="2"
+                  autoresize
+                  class="w-full"
+                />
+              </UFormField>
+            </div>
+          </template>
+        </UCollapsible>
 
         <UFormField v-if="isEdit" name="isActive" help="Dacă o oprești, nu mai apare în lista „De făcut”; ce a fost deja făcut rămâne în evidență.">
           <USwitch v-model="state.isActive" label="Activă" />

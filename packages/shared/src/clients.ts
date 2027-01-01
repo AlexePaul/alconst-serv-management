@@ -73,6 +73,17 @@ export function normalizeCui(value: string): string {
   return value.replace(/\s+/g, '').toUpperCase();
 }
 
+/** Datele publice ale unei firme, găsite după CUI la ANAF. */
+export interface CompanyLookupDto {
+  /** Cu prefixul „RO” dacă firma este plătitoare de TVA. */
+  cui: string;
+  name: string;
+  address: string | null;
+  tradeRegisterNumber: string | null;
+  /** Firma este declarată inactivă fiscal. */
+  inactive: boolean;
+}
+
 // --- Persoane de contact -----------------------------------------------------------------------
 
 /** O persoană de contact a clientului, pe lângă contactul principal. */

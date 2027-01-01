@@ -98,6 +98,7 @@ async function finish(sheetsCompleted?: boolean) {
       description: details || current.title,
       color: 'success',
       icon: 'i-lucide-check',
+      duration: 7000,
       actions: [{ label: 'Anulează', color: 'neutral', variant: 'outline', onClick: () => { undo(targets) } }]
     })
     open.value = false

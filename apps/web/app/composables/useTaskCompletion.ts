@@ -42,6 +42,7 @@ export function useTaskCompletion(onDone: () => unknown) {
         color: 'success',
         icon: 'i-lucide-check',
         // O bifă pusă din greșeală se anulează dintr-o atingere, fără a căuta activitatea.
+        duration: open ? 7000 : undefined,
         actions: open ? [{ label: 'Anulează', color: 'neutral', variant: 'outline', onClick: () => { undo(task, previous) } }] : undefined
       })
       await onDone()

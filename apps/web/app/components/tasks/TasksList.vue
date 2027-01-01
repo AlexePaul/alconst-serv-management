@@ -116,6 +116,7 @@ defineExpose({ openCreate, openById, refresh, showMissingSheets })
   <div>
     <div class="mb-4 flex flex-wrap items-center gap-2">
       <UInput
+        v-if="!clientId"
         v-model="search"
         icon="i-lucide-search"
         placeholder="Caută titlu sau client"
@@ -133,13 +134,6 @@ defineExpose({ openCreate, openById, refresh, showMissingSheets })
         :items="assigneeItems"
         aria-label="Filtrează după responsabil"
         class="min-w-0 flex-1 sm:w-48 sm:flex-none"
-      />
-      <UButton
-        v-if="clientId"
-        icon="i-lucide-plus"
-        label="Adaugă activitate"
-        class="sm:ml-auto"
-        @click="openCreate()"
       />
     </div>
 

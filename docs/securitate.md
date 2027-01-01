@@ -123,8 +123,10 @@ fi modificat din aplicație.
 
 ## Date trimise în afara aplicației
 
-Serviciile externe folosite sunt cel de email (SMTP) și serviciile de push ale browserelor (vezi
-mai jos). Prin email trec:
+Serviciile externe folosite sunt cel de email (SMTP), serviciile de push ale browserelor (vezi mai
+jos) și registrul public ANAF: la apăsarea butonului „Completează” din formularul unui client,
+serverul trimite către ANAF doar CUI-ul scris și primește denumirea, adresa și nr. de la Registrul
+Comerțului. Prin email trec:
 
 - emailul de resetare a parolei (prenumele și linkul de resetare);
 - notificările imediate (task atribuit, cereri de predare a unui client), cu text general: fără

@@ -35,6 +35,7 @@ const tab = computed<string>({
 })
 /** Lista de task-uri se reîncarcă atunci când o obligație generează sau șterge task-uri. */
 const tasksList = useTemplateRef('tasksList')
+const obligationsList = useTemplateRef('obligationsList')
 const dialogs = useTemplateRef('dialogs')
 const { isAndroid } = useDeviceInfo()
 
@@ -52,11 +53,11 @@ const summary = computed(() => {
   ].filter(Boolean).join(', ')
 })
 const tabs = computed<TabsItem[]>(() => [
-  // Pe telefon încap primele trei: cele folosite cel mai des pe teren sunt primele.
+  // Cele folosite cel mai des pe teren sunt primele; pe telefon încap toate cinci.
   { label: 'Detalii', value: 'details', icon: 'i-lucide-info', slot: 'details' },
   { label: 'Activități', value: 'activities', icon: 'i-lucide-list-checks', slot: 'activities' },
   { label: 'Documente', value: 'documents', icon: 'i-lucide-folder-open', slot: 'documents' },
-  { label: 'Puncte de lucru', value: 'locations', icon: 'i-lucide-map-pin', badge: client.value?.locationCount || undefined, slot: 'locations' },
+  { label: 'Locații', value: 'locations', icon: 'i-lucide-map-pin', slot: 'locations' },
   { label: 'Contracte', value: 'contracts', icon: 'i-lucide-file-signature', slot: 'contracts' }
 ])
 
@@ -255,7 +256,7 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
           :items="tabs"
           variant="link"
           :unmount-on-hide="false"
-          :ui="{ list: 'overflow-x-auto', trigger: 'shrink-0', leadingIcon: 'max-sm:hidden', label: 'overflow-visible whitespace-nowrap', content: 'pt-4' }"
+          :ui="{ list: 'overflow-x-auto', trigger: 'shrink-0 max-sm:px-2', leadingIcon: 'max-sm:hidden', label: 'overflow-visible whitespace-nowrap', content: 'pt-4' }"
         >
           <template #details>
             <div class="grid gap-6 lg:grid-cols-2">
@@ -390,16 +391,39 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
           <template #activities>
             <div class="space-y-8">
               <section>
-                <h3 class="mb-3 text-sm font-semibold text-highlighted">
-                  Ce se repetă
-                </h3>
-                <TasksObligationsList :client-id="client.id" :client-name="client.name" @changed="tasksList?.refresh()" />
+                <div class="mb-3 flex items-center justify-between gap-3">
+                  <h2 class="text-xl font-bold text-highlighted">
+                    De făcut
+                  </h2>
+                  <UButton
+                    variant="soft"
+                    icon="i-lucide-plus"
+                    label="Adaugă"
+                    aria-label="Adaugă activitate"
+                    @click="tasksList?.openCreate()"
+                  />
+                </div>
+                <TasksList ref="tasksList" :client-id="client.id" :client-name="client.name" />
               </section>
               <section>
-                <h3 class="mb-3 text-sm font-semibold text-highlighted">
-                  De făcut
-                </h3>
-                <TasksList ref="tasksList" :client-id="client.id" :client-name="client.name" />
+                <div class="mb-3 flex items-center justify-between gap-3">
+                  <h2 class="text-xl font-bold text-highlighted">
+                    Ce se repetă
+                  </h2>
+                  <UButton
+                    variant="soft"
+                    icon="i-lucide-plus"
+                    label="Adaugă"
+                    aria-label="Adaugă activitate recurentă"
+                    @click="obligationsList?.openCreate()"
+                  />
+                </div>
+                <TasksObligationsList
+                  ref="obligationsList"
+                  :client-id="client.id"
+                  :client-name="client.name"
+                  @changed="tasksList?.refresh()"
+                />
               </section>
             </div>
           </template>

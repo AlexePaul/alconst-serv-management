@@ -31,7 +31,9 @@ useHead({
     :locale="ro"
     :toaster="{
       position: compact ? 'bottom-center' : 'top-right',
-      max: 3,
+      // Un mesaj nou îl înlocuiește pe cel vechi: pe telefon, două ar acoperi formularul deschis.
+      max: compact ? 1 : 3,
+      duration: 3500,
       ui: { viewport: 'max-lg:bottom-[calc(5rem+env(safe-area-inset-bottom))]' }
     }"
   >

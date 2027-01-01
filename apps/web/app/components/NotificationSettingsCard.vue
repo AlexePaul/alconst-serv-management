@@ -162,7 +162,7 @@ async function save(changes: Partial<NotificationSettingsDto>) {
         :model-value="settings.emailEnabled"
         :disabled="saving"
         label="Notificări pe email"
-        description="Primești imediat un email când un coleg îți dă ceva de făcut sau apare o cerere de predare a unui client, și cel mult un rezumat pe zi cu termenele. Emailurile nu conțin titluri de task-uri sau nume de clienți."
+        description="Primești imediat un email când un coleg îți dă ceva de făcut sau apare o cerere de predare a unui client, și cel mult un rezumat pe zi cu termenele. Emailurile nu conțin titlurile activităților sau nume de clienți."
         @update:model-value="save({ emailEnabled: $event })"
       />
     </div>

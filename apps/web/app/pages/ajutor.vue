@@ -6,7 +6,7 @@ const steps = [
   {
     icon: 'i-lucide-building-2',
     title: '1. Adaugă clienții',
-    text: 'Apeși „+”, apoi „Client nou”. Ajung numele și CUI-ul. Tot acolo spui cât de des mergi la el – lunar, la 3 luni – și în ce luni.',
+    text: 'Apeși „+”, apoi „Client nou”. Scrii CUI-ul și apeși „Completează”: denumirea și adresa vin singure. Tot acolo spui cât de des mergi la el – lunar, la 3 luni – și în ce luni.',
     to: '/clienti?nou=1',
     action: 'Adaugă un client'
   },

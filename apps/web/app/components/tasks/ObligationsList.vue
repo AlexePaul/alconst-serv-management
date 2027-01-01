@@ -20,12 +20,12 @@ const toast = useToast()
 const PAGE_SIZE = 25
 const today = todayLocal()
 
-/** Frecvența, cu lunile în care cade atunci când sunt fixe: „la 3 luni · ian., apr., iul., oct.”. */
+/** Frecvența, cu lunile în care cade atunci când sunt fixe: „la 3 luni, ian., apr., iul., oct.”. */
 function frequencyLabel(obligation: ObligationDto): string {
   const months = recurrenceMonths(obligation.recurrenceUnit, obligation.recurrenceInterval, obligation.startDate)
   return [formatRecurrence(obligation.recurrenceUnit, obligation.recurrenceInterval), months ? formatMonthList(months) : null]
     .filter(Boolean)
-    .join(' · ')
+    .join(', ')
 }
 
 /** Următoarea dată este restantă abia după ce s-a încheiat și perioada ei (la termenele flexibile). */
@@ -38,7 +38,7 @@ function isLate(obligation: ObligationDto): boolean {
 
 const search = ref('')
 const debouncedSearch = useDebounced(search)
-const status = ref<'all' | 'active' | 'inactive'>('active')
+const status = ref<'all' | 'active' | 'inactive'>(props.clientId ? 'all' : 'active')
 const page = ref(1)
 
 const statusItems = [
@@ -67,11 +67,14 @@ const { data, status: loadStatus, error, refresh } = useLazyAsyncData(
 
 const obligations = computed(() => data.value?.items ?? [])
 const total = computed(() => data.value?.total ?? 0)
-const hasFilters = computed(() => search.value.trim() !== '' || status.value !== 'active')
+const hasFilters = computed(() => search.value.trim() !== '' || status.value !== (props.clientId ? 'all' : 'active'))
+
+/** Cele oprite rămân la un filtru distanță; la un client apar direct, marcate „Inactivă”. */
+const showFilters = computed(() => !props.clientId || search.value.trim() !== '' || total.value > 6)
 
 function clearFilters() {
   search.value = ''
-  status.value = 'active'
+  status.value = props.clientId ? 'all' : 'active'
 }
 
 const formOpen = ref(false)
@@ -127,7 +130,8 @@ defineExpose({ openCreate })
 
 <template>
   <div>
-    <div class="mb-4 flex flex-wrap items-center gap-2">
+    <!-- La un singur client sunt câteva rânduri: căutarea apare doar când are ce căuta. -->
+    <div v-if="showFilters" class="mb-4 flex flex-wrap items-center gap-2">
       <UInput
         v-model="search"
         icon="i-lucide-search"
@@ -140,13 +144,6 @@ defineExpose({ openCreate })
         :items="statusItems"
         aria-label="Filtrează după status"
         class="w-36 shrink-0"
-      />
-      <UButton
-        v-if="clientId"
-        icon="i-lucide-plus"
-        label="Adaugă activitate recurentă"
-        class="sm:ml-auto"
-        @click="openCreate"
       />
     </div>
 
@@ -177,7 +174,7 @@ defineExpose({ openCreate })
     />
 
     <template v-else>
-      <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default">
+      <ul class="divide-y divide-default overflow-hidden rounded-xl bg-default">
         <li v-for="obligation in obligations" :key="obligation.id" class="flex items-start gap-3 px-4 py-3 sm:px-5">
           <div
             class="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg"

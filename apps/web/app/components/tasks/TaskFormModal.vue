@@ -77,16 +77,6 @@ const assigneeItems = computed(() => {
 })
 
 const detailsOpen = ref(false)
-const VISIT_TITLE = TASK_KIND_LABELS.VISIT
-
-/** O deplasare nu are nevoie de titlu: îl primește singură și poate fi schimbat din detalii. */
-function setKind(kind: TaskKind) {
-  if (kind === 'VISIT' && !state.title?.trim()) state.title = VISIT_TITLE
-  if (kind === 'GENERAL' && state.title === VISIT_TITLE) state.title = ''
-  state.kind = kind
-}
-
-const kindItems = (['VISIT', 'GENERAL'] as const).map(kind => ({ label: TASK_KIND_LABELS[kind], value: kind }))
 const priorityItems = TASK_PRIORITIES.map(priority => ({ label: TASK_PRIORITY_LABELS[priority], value: priority }))
 const statusItems = TASK_STATUSES.map(status => ({ label: TASK_STATUS_LABELS[status], value: status }))
 
@@ -125,7 +115,7 @@ watch(open, (isOpen) => {
   const task = props.task
   detailsOpen.value = task !== null
   Object.assign(state, {
-    title: task?.title ?? (props.defaults?.kind === 'VISIT' ? VISIT_TITLE : ''),
+    title: task?.title ?? (props.defaults?.kind === 'VISIT' ? TASK_KIND_LABELS.VISIT : ''),
     kind: task?.kind ?? props.defaults?.kind ?? 'GENERAL',
     clientId: task?.client?.id ?? props.defaults?.clientId,
     assigneeId: task ? (task.assignee?.id ?? NONE) : (user.value?.id ?? NONE),
@@ -181,6 +171,12 @@ async function requestTakeover() {
   } finally {
     takeoverLoading.value = false
   }
+}
+
+/** Un câmp greșit poate fi strâns sub „Mai multe detalii”. */
+function onFormError() {
+  detailsOpen.value = true
+  scrollToFirstError()
 }
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
@@ -251,7 +247,7 @@ async function confirmDelete() {
         :state="state"
         class="space-y-5"
         @submit="onSubmit"
-        @error="scrollToFirstError()"
+        @error="onFormError"
       >
         <FormError :message="errorMessage" />
 
@@ -263,24 +259,7 @@ async function confirmDelete() {
           description="Faci această activitate în locul unui coleg. Poți să o bifezi, să muți data și ora și să scrii observații; restul îl schimbă responsabilul clientului."
         />
 
-        <div
-          v-if="!coverOnly"
-          class="grid grid-cols-2 gap-1 rounded-xl bg-elevated p-1"
-          role="group"
-          aria-label="Tipul activității"
-        >
-          <button
-            v-for="kind in kindItems"
-            :key="kind.value"
-            type="button"
-            class="flex min-h-11 items-center justify-center gap-2 rounded-lg font-semibold"
-            :class="state.kind === kind.value ? 'bg-primary text-inverted' : 'text-muted'"
-            :aria-pressed="state.kind === kind.value"
-            @click="setKind(kind.value)"
-          >
-            <UIcon :name="TASK_KIND_ICONS[kind.value]" class="size-5" />{{ kind.label }}
-          </button>
-        </div>
+        <TasksKindToggle v-if="!coverOnly" v-model:kind="state.kind" v-model:title="state.title" />
 
         <UFormField
           v-if="state.kind !== 'VISIT'"

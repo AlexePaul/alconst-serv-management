@@ -4,6 +4,7 @@ import { ClientTransfersController } from './client-transfers.controller.js';
 import { ClientTransfersService } from './client-transfers.service.js';
 import { ClientsController } from './clients.controller.js';
 import { ClientsService } from './clients.service.js';
+import { CompanyLookupService } from './company-lookup.service.js';
 import { ContactsController } from './contacts.controller.js';
 import { ContactsService } from './contacts.service.js';
 import { ContractsController } from './contracts.controller.js';
@@ -23,6 +24,7 @@ import { LocationsService } from './locations.service.js';
   providers: [
     ClientAccessService,
     ClientsService,
+    CompanyLookupService,
     ClientTransfersService,
     LocationsService,
     ContactsService,

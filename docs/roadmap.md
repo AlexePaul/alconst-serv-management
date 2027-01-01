@@ -124,6 +124,8 @@ Scop: cine pleacă pe teren să nu aibă nevoie de formular ca să afle unde mer
       formularul complet rămâne la „Modifică”
 - [x] Butonul „+” din bara de jos: deplasare, altă activitate, client, coleg
 - [x] Deplasare nouă din trei câmpuri (client, zi, oră); restul la „Mai multe detalii”
+- [x] Client nou din CUI: denumirea, adresa și nr. de la Registrul Comerțului vin de la ANAF
+- [x] Activitate recurentă din trei câmpuri; restul la „Mai multe detalii”
 - [x] Culorile semnalizării de securitate, cu un singur înțeles: roșu restant, galben atenție,
       bleumarin de făcut, verde făcut
 - [x] Ecran de pornire pe iPhone și Android, ferestre care urcă de jos, „trage pentru actualizare”,
