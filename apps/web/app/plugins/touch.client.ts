@@ -24,6 +24,10 @@ export default defineNuxtPlugin(() => {
   // „Înapoi” cât timp o fereastră este deschisă: evenimentul este oprit înainte să ajungă la
   // router (ascultătorul în faza de captură rulează primul), adresa este readusă cu un pas înainte,
   // iar fereastra se închide ca la apăsarea tastei Esc.
+  // Aplicația deschisă direct (de pe ecranul principal) nu are unde merge „înapoi”: telefonul ar
+  // închide-o cu tot cu formularul deschis. O intrare în plus în istoric dă butonului ce închide.
+  if (touch && history.length <= 1) history.pushState(history.state, '')
+
   let restoring = false
   window.addEventListener('popstate', (event) => {
     if (restoring) {

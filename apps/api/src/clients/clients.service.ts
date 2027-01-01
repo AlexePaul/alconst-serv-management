@@ -21,6 +21,7 @@ import { statusWhere } from '../common/pagination.js';
 import { isUniqueViolation } from '../common/prisma-errors.js';
 import type { AuthContext, ClientInfo } from '../common/request-context.js';
 import { AppConfig } from '../config/app-config.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ClientAccessService } from './client-access.service.js';
 import {
@@ -64,6 +65,7 @@ export class ClientsService {
     private readonly config: AppConfig,
     private readonly access: ClientAccessService,
     private readonly activity: ActivityService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async list(query: ListClientsQuery, auth: AuthContext): Promise<Paginated<ClientListItemDto>> {
@@ -97,7 +99,7 @@ export class ClientsService {
       include: clientDetailInclude,
     });
     if (!row) throw AppException.notFound('Clientul nu există.');
-    return toClientDto(row);
+    return toClientDto(row, this.config.today());
   }
 
   async create(dto: CreateClientDto, auth: AuthContext, client: ClientInfo): Promise<ClientDto> {
@@ -263,21 +265,24 @@ export class ClientsService {
     const previous = existing.assignments.map((assignment) => assignment.userId);
     const removed = previous.filter((userId) => !userIds.includes(userId));
     const heir = userIds.find((userId) => !previous.includes(userId)) ?? userIds[0];
+    // Fără niciun responsabil rămas, activitățile nu mai au pe nimeni: reamintirile lor ajung la
+    // administratori, până când cineva primește clientul.
+    const newAssignee = heir ?? null;
+    const openTasks = {
+      clientId: id,
+      assigneeId: { in: removed },
+      status: { in: ['TODO', 'IN_PROGRESS'] },
+    } satisfies Prisma.TaskWhereInput;
+    const movedTasks =
+      removed.length > 0 ? await this.prisma.db.task.count({ where: openTasks }) : 0;
     const handOver =
-      heir && removed.length > 0
+      removed.length > 0
         ? [
             this.prisma.db.obligation.updateMany({
               where: { clientId: id, assigneeId: { in: removed } },
-              data: { assigneeId: heir },
+              data: { assigneeId: newAssignee },
             }),
-            this.prisma.db.task.updateMany({
-              where: {
-                clientId: id,
-                assigneeId: { in: removed },
-                status: { in: ['TODO', 'IN_PROGRESS'] },
-              },
-              data: { assigneeId: heir },
-            }),
+            this.prisma.db.task.updateMany({ where: openTasks, data: { assigneeId: newAssignee } }),
           ]
         : [];
 
@@ -300,6 +305,14 @@ export class ClientsService {
       metadata: { userIds },
       ip: client.ip,
     });
+    await this.notifyResponsiblesChanged(
+      existing,
+      userIds.filter((userId) => !previous.includes(userId)),
+      removed,
+      heir,
+      movedTasks,
+      auth.user.id,
+    );
     return this.get(id, auth);
   }
 
@@ -419,6 +432,45 @@ export class ClientsService {
       select: { id: true },
     });
     if (existing) throw AppException.conflict(CUI_TAKEN, { cui: [CUI_TAKEN] });
+  }
+
+  /** Cei adăugați și cei scoși află pe loc, ca la predarea făcută de un administrator. */
+  private async notifyResponsiblesChanged(
+    client: { id: string; name: string },
+    added: string[],
+    removed: string[],
+    heir: string | undefined,
+    movedTasks: number,
+    actorId: string,
+  ): Promise<void> {
+    for (const userId of added) {
+      if (userId === actorId) continue;
+      const tasks = userId === heir ? movedTasks : 0;
+      await this.notifications.notify({
+        userId,
+        type: 'CLIENT_TRANSFERRED',
+        subjectId: client.id,
+        title: 'Ai primit un client',
+        body:
+          tasks > 0
+            ? `${client.name} · ${tasks === 1 ? '1 activitate de făcut' : `${tasks} activități de făcut`}`
+            : client.name,
+        link: `/clienti/${client.id}`,
+        emailMessage: 'Un administrator te-a făcut responsabil de un client.',
+      });
+    }
+    for (const userId of removed) {
+      if (userId === actorId) continue;
+      await this.notifications.notify({
+        userId,
+        type: 'CLIENT_TRANSFERRED',
+        subjectId: client.id,
+        title: 'Nu mai ești responsabil de un client',
+        body: client.name,
+        link: '/clienti',
+        emailMessage: 'Un administrator a schimbat responsabilii unuia dintre clienții tăi.',
+      });
+    }
   }
 
   private async assertActiveUsers(userIds: string[]): Promise<void> {

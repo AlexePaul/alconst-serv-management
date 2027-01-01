@@ -230,16 +230,39 @@ export class MaintenanceService {
       select: { id: true },
     });
     const since = new Date(now.getTime() - DAY_MS);
+    const todayStart = new Date(
+      now.getTime() - minutesSinceMidnight(this.config.timeZone, now) * 60_000,
+    );
     let queued = 0;
 
     for (const user of users) {
+      // Reamintirile create seara așteaptă până dimineață. Până atunci, „termen astăzi” de ieri
+      // nu mai este adevărat, iar activitatea poate fi deja făcută sau dată altcuiva.
       const pending = await this.db.notification.findMany({
         where: {
           userId: user.id,
           readAt: null,
           pushedAt: null,
-          createdAt: { gte: since },
           type: { in: REMINDER_TYPES },
+          AND: [
+            {
+              OR: [
+                { type: { not: 'TASK_DUE_TODAY' }, createdAt: { gte: since } },
+                { type: 'TASK_DUE_TODAY', createdAt: { gte: todayStart } },
+              ],
+            },
+            {
+              OR: [
+                { taskId: null },
+                {
+                  task: {
+                    status: { in: ['TODO', 'IN_PROGRESS'] },
+                    OR: [{ assigneeId: user.id }, { assigneeId: null }],
+                  },
+                },
+              ],
+            },
+          ],
         },
         orderBy: { createdAt: 'asc' },
         select: { id: true, type: true, title: true, body: true, taskId: true },

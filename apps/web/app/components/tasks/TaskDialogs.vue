@@ -11,6 +11,9 @@ const emit = defineEmits<{ changed: [] }>()
 const sheetOpen = ref(false)
 const formOpen = ref(false)
 const selected = ref<TaskDto | null>(null)
+// Formularul își ține propria activitate: fișa altei activități, deschisă peste el dintr-o
+// notificare, nu trebuie să schimbe ce se salvează.
+const editing = ref<TaskDto | null>(null)
 const defaults = ref<{ dueDate?: string, kind?: TaskKind }>({})
 
 const { toggle: toggleTask, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(() => emit('changed'))
@@ -21,12 +24,16 @@ function show(task: TaskDto) {
 }
 
 function create(values: { dueDate?: string, kind?: TaskKind } = {}) {
-  selected.value = null
+  // Un formular deja deschis rămâne cum este; altfel ar salva peste altceva decât arată.
+  if (formOpen.value) return
+  editing.value = null
   defaults.value = values
   formOpen.value = true
 }
 
 function edit() {
+  if (formOpen.value) return
+  editing.value = selected.value
   sheetOpen.value = false
   formOpen.value = true
 }
@@ -62,7 +69,7 @@ defineExpose({ show, create, toggle, busyId })
     />
     <TasksTaskFormModal
       v-model:open="formOpen"
-      :task="selected"
+      :task="editing"
       :defaults="{ clientId: props.clientId, clientName: props.clientName, ...defaults }"
       @saved="emit('changed')"
       @deleted="emit('changed')"

@@ -45,6 +45,10 @@ describe('Predarea definitivă a unui client (e2e)', () => {
   const post = (url: string, cookie: string, body: object = {}) =>
     t.http().post(url).set('Origin', ORIGIN).set('Cookie', cookie).send(body);
   const get = (url: string, cookie: string) => t.http().get(url).set('Cookie', cookie);
+  const patch = (url: string, cookie: string, body: object) =>
+    t.http().patch(url).set('Origin', ORIGIN).set('Cookie', cookie).send(body);
+  const put = (url: string, cookie: string, body: object) =>
+    t.http().put(url).set('Origin', ORIGIN).set('Cookie', cookie).send(body);
 
   const transfer = (cookie: string, fromUserId: string, toUserId: string) =>
     post(`/api/clients/${clientId}/transfer`, cookie, { fromUserId, toUserId });
@@ -153,7 +157,10 @@ describe('Predarea definitivă a unui client (e2e)', () => {
     // Fără niciun task la acest client, Dan nu are de unde ști că el există.
     await transfer(dan.cookie, ana.id, dan.id).expect(404);
 
+    // O deplasare doar programată nu ajunge: trebuie să o fi și făcut.
     const visit = await createTask({ assigneeId: dan.id });
+    await transfer(dan.cookie, ana.id, dan.id).expect(404);
+    await patch(`/api/tasks/${visit.id}`, dan.cookie, { status: 'DONE' }).expect(200);
     expect((await transfer(dan.cookie, ana.id, dan.id).expect(200)).body).toEqual({
       status: 'PENDING',
     });
@@ -262,5 +269,51 @@ describe('Predarea definitivă a unui client (e2e)', () => {
     expect(t.mail.sent).toHaveLength(0);
     // Notificarea din aplicație există oricum.
     expect(await lastNotification(dan.cookie)).toMatchObject({ type: 'TRANSFER_REQUESTED' });
+  });
+
+  it('schimbarea responsabililor de către administrator îi anunță pe cei implicați', async () => {
+    const visit = await createTask({ assigneeId: ana.id });
+    await put(`/api/clients/${clientId}/responsibles`, admin.cookie, { userIds: [dan.id] }).expect(
+      200,
+    );
+    expect((await get(`/api/tasks/${visit.id}`, dan.cookie).expect(200)).body.assignee.id).toBe(
+      dan.id,
+    );
+    expect(await lastNotification(dan.cookie)).toMatchObject({
+      type: 'CLIENT_TRANSFERRED',
+      body: 'SC Ștefănescu SRL · 1 activitate de făcut',
+    });
+    expect(await lastNotification(ana.cookie)).toMatchObject({
+      type: 'CLIENT_TRANSFERRED',
+      title: 'Nu mai ești responsabil de un client',
+    });
+  });
+
+  it('un client rămas fără responsabili nu lasă activitățile la cel scos', async () => {
+    const visit = await createTask({ assigneeId: ana.id });
+    await put(`/api/clients/${clientId}/responsibles`, admin.cookie, { userIds: [] }).expect(200);
+    await get(`/api/tasks/${visit.id}`, ana.cookie).expect(404);
+    expect(
+      (await get(`/api/tasks/${visit.id}`, admin.cookie).expect(200)).body.assignee,
+    ).toBeNull();
+  });
+
+  it('după predare, cel care a făcut o deplasare o mai poate corecta doar o zi', async () => {
+    const visit = await createTask({ assigneeId: ana.id });
+    await patch(`/api/tasks/${visit.id}`, ana.cookie, { status: 'DONE' }).expect(200);
+    await transfer(admin.cookie, ana.id, dan.id).expect(200);
+
+    // În prima zi: „Anulează” și confirmarea fișelor merg încă.
+    await patch(`/api/tasks/${visit.id}`, ana.cookie, { sheetsCompleted: true }).expect(200);
+
+    await t.prisma.db.task.update({
+      where: { id: visit.id },
+      data: { completedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) },
+    });
+    // Rămâne în istoricul ei, dar nu mai poate fi redeschisă și nu mai schimbă datele clientului.
+    await get(`/api/tasks/${visit.id}`, ana.cookie).expect(200);
+    await patch(`/api/tasks/${visit.id}`, ana.cookie, { status: 'TODO' }).expect(403);
+    await patch(`/api/tasks/${visit.id}`, ana.cookie, { clientEmployeeCount: 999 }).expect(403);
+    await patch(`/api/tasks/${visit.id}`, dan.cookie, { notes: 'Verificat' }).expect(200);
   });
 });

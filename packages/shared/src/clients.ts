@@ -82,6 +82,8 @@ export interface CompanyLookupDto {
   tradeRegisterNumber: string | null;
   /** Firma este declarată inactivă fiscal. */
   inactive: boolean;
+  /** Firma a fost radiată. */
+  struckOff: boolean;
 }
 
 // --- Persoane de contact -----------------------------------------------------------------------

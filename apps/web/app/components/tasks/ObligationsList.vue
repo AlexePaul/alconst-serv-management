@@ -228,7 +228,7 @@ defineExpose({ openCreate })
               {{ obligation.nextDueDate ? formatDate(obligation.nextDueDate) : '—' }}
             </p>
           </div>
-          <UDropdownMenu :items="actions(obligation)" :content="{ align: 'end' }">
+          <UDropdownMenu v-if="obligation.canManage" :items="actions(obligation)" :content="{ align: 'end' }">
             <UButton
               color="neutral"
               variant="ghost"

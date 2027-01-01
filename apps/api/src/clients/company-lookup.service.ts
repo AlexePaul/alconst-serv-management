@@ -7,9 +7,15 @@ const ANAF_URL = 'https://webservicesp.anaf.ro/api/PlatitorTvaRest/v9/tva';
 const TIMEOUT_MS = 8_000;
 
 interface AnafCompany {
-  date_generale?: { cui?: number; denumire?: string; adresa?: string; nrRegCom?: string };
+  date_generale?: {
+    cui?: number;
+    denumire?: string;
+    adresa?: string;
+    nrRegCom?: string;
+    stare_inregistrare?: string;
+  };
   inregistrare_scop_Tva?: { scpTVA?: boolean };
-  stare_inactiv?: { statusInactivi?: boolean };
+  stare_inactiv?: { statusInactivi?: boolean; dataRadiere?: string };
   adresa_sediu_social?: {
     sdenumire_Strada?: string;
     snumar_Strada?: string;
@@ -88,6 +94,9 @@ export class CompanyLookupService {
       address: formatAddress(found),
       tradeRegisterNumber: clean(found.date_generale?.nrRegCom).slice(0, 50) || null,
       inactive: found.stare_inactiv?.statusInactivi === true,
+      struckOff:
+        clean(found.stare_inactiv?.dataRadiere) !== '' ||
+        /RADIER/i.test(clean(found.date_generale?.stare_inregistrare)),
     };
   }
 }

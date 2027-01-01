@@ -83,6 +83,9 @@ function describeChanges(before: TaskRow, after: TaskRow): FieldChange[] {
   return changes;
 }
 
+/** Cât timp mai poate fi corectată o activitate încheiată la clientul altcuiva. */
+const PAST_WORK_EDIT_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class TasksService {
   constructor(
@@ -197,6 +200,7 @@ export class TasksService {
   ): Promise<TaskDto> {
     const before = await this.find(id, auth);
     await this.assertCoverChanges(before, dto, auth);
+    await this.assertNotPastWork(before, auth);
 
     // Schimbarea clientului invalidează punctul de lucru, dacă nu este trimis unul nou.
     const clientId = dto.clientId !== undefined ? dto.clientId : before.clientId;
@@ -314,6 +318,23 @@ export class TasksService {
    * schimba ce ține de client – titlul, tipul, clientul, punctul de lucru – și o poate da mai
    * departe doar înapoi unui responsabil al clientului.
    */
+  /**
+   * O activitate încheiată la clientul altcuiva rămâne în istoricul celui care a făcut-o, dar nu
+   * mai poate fi schimbată de el după o zi: altfel un fost responsabil ar putea redeschide
+   * deplasări vechi sau schimba numărul de angajați al unui client care nu mai este al lui.
+   * Prima zi rămâne liberă pentru „Anulează” și pentru confirmarea fișelor.
+   */
+  private async assertNotPastWork(before: TaskRow, auth: AuthContext): Promise<void> {
+    if (before.status !== 'DONE' && before.status !== 'CANCELLED') return;
+    if (!before.clientId || (await this.access.ownsClient(before.clientId, auth.user))) return;
+    const closedAt = before.completedAt ?? before.updatedAt;
+    if (Date.now() - closedAt.getTime() > PAST_WORK_EDIT_MS) {
+      throw AppException.forbidden(
+        'Activitatea este încheiată, iar clientul nu este al tău. O poate modifica responsabilul clientului.',
+      );
+    }
+  }
+
   private async assertCoverChanges(
     before: TaskRow,
     dto: UpdateTaskDto,

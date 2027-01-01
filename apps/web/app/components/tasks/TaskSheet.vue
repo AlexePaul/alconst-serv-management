@@ -17,6 +17,12 @@ const { pending, setConfirmed, moveTo } = useTaskActions(task => emit('changed',
 
 const today = todayLocal()
 const moving = ref(false)
+// Ziua aleasă de mână se mută abia la apăsarea pe „Mută”: la tastatură, câmpul se schimbă la
+// fiecare cifră scrisă.
+const otherDay = ref('')
+watch([open, moving], () => {
+  otherDay.value = props.task?.dueDate ?? ''
+})
 watch(open, () => {
   moving.value = false
 })
@@ -189,13 +195,19 @@ async function move(day: string) {
           />
         </div>
         <UFormField label="Altă zi" class="mt-3">
-          <UInput
-            type="date"
-            class="w-full"
-            :model-value="task.dueDate"
-            :disabled="pending !== null"
-            @change="move(($event.target as HTMLInputElement).value)"
-          />
+          <div class="flex gap-2">
+            <UInput
+              v-model="otherDay"
+              type="date"
+              class="min-w-0 flex-1"
+              :disabled="pending !== null"
+            />
+            <UButton
+              label="Mută"
+              :disabled="!otherDay || otherDay === task.dueDate || pending !== null"
+              @click="move(otherDay)"
+            />
+          </div>
         </UFormField>
       </div>
     </template>
