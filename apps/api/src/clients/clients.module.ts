@@ -30,6 +30,6 @@ import { LocationsService } from './locations.service.js';
     ContactsService,
     ContractsService,
   ],
-  exports: [ClientAccessService, ClientsService],
+  exports: [ClientAccessService, ClientsService, CompanyLookupService],
 })
 export class ClientsModule {}

@@ -37,6 +37,9 @@ const tab = computed<string>({
 const tasksList = useTemplateRef('tasksList')
 const obligationsList = useTemplateRef('obligationsList')
 const dialogs = useTemplateRef('dialogs')
+const { settings: billing } = useBillingStatus()
+const invoicesList = useTemplateRef('invoicesList')
+const invoiceOpen = ref(false)
 const { isAndroid } = useDeviceInfo()
 
 /** Butoanele de sub nume: iconița deasupra, ca într-o agendă telefonică. */
@@ -58,7 +61,7 @@ const tabs = computed<TabsItem[]>(() => [
   { label: 'Activități', value: 'activities', icon: 'i-lucide-list-checks', slot: 'activities' },
   { label: 'Documente', value: 'documents', icon: 'i-lucide-folder-open', slot: 'documents' },
   { label: 'Locații', value: 'locations', icon: 'i-lucide-map-pin', slot: 'locations' },
-  { label: 'Contracte', value: 'contracts', icon: 'i-lucide-file-signature', slot: 'contracts' }
+  { label: billing.value ? 'Facturi' : 'Contracte', value: 'contracts', icon: 'i-lucide-file-signature', slot: 'contracts' }
 ])
 
 // --- Acțiuni ---------------------------------------------------------------------------------
@@ -298,6 +301,14 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
                       {{ client.address }}
                     </dd>
                   </div>
+                  <div v-if="client.city || client.county">
+                    <dt class="text-muted">
+                      Localitate și județ
+                    </dt>
+                    <dd class="text-highlighted">
+                      {{ [client.city, client.county].filter(Boolean).join(', ') }}
+                    </dd>
+                  </div>
                   <div v-if="client.legalRepresentative">
                     <dt class="text-muted">
                       Reprezentant legal
@@ -388,7 +399,24 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
           </template>
 
           <template #contracts>
-            <ClientsContractsTab :client-id="client.id" @changed="refresh()" />
+            <div class="space-y-8">
+              <section v-if="billing">
+                <div class="mb-3 flex items-center justify-between gap-3">
+                  <h2 class="text-xl font-bold text-highlighted">
+                    Facturi
+                  </h2>
+                  <UButton icon="i-lucide-plus" label="Factură" @click="invoiceOpen = true" />
+                </div>
+                <BillingDemoBanner class="mb-3" />
+                <BillingInvoicesList ref="invoicesList" :client-id="client.id" />
+              </section>
+              <section>
+                <h2 v-if="billing" class="mb-3 text-xl font-bold text-highlighted">
+                  Contracte
+                </h2>
+                <ClientsContractsTab :client-id="client.id" @changed="refresh()" />
+              </section>
+            </div>
           </template>
 
           <template #documents>
@@ -446,6 +474,12 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
           :client-id="client.id"
           :client-name="client.name"
           @changed="onTasksChanged"
+        />
+        <BillingInvoiceFormModal
+          v-model:open="invoiceOpen"
+          :client-id="client.id"
+          :client-name="client.name"
+          @issued="invoicesList?.refresh()"
         />
         <ClientsClientFormModal v-model:open="editOpen" :client="client" @saved="onSaved" />
         <ClientsClientServicesModal v-model:open="servicesOpen" :client="client" @saved="onSaved" />

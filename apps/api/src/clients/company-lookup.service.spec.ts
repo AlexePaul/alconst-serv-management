@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CompanyLookupService } from './company-lookup.service.js';
+import { CompanyLookupService, fiscalPlace } from './company-lookup.service.js';
 
 const company = {
   date_generale: {
@@ -33,11 +33,24 @@ describe('CompanyLookupService', () => {
       name: 'BRUTĂRIA ȘTEFAN SRL',
       address: 'Șos. Virtuții, nr. 148, Sector 6 Mun. București',
       tradeRegisterNumber: 'J2002000372404',
+      city: 'Sector 6',
+      county: 'București',
+      isVatPayer: true,
       inactive: false,
       struckOff: false,
     });
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(init.body).toBe('[{"cui":14399840,"data":"2027-01-01"}]');
+  });
+
+  it('scrie localitatea și județul cum le cere e-Factura', () => {
+    const place = (sdenumire_Judet: string, sdenumire_Localitate: string) =>
+      fiscalPlace({ adresa_sediu_social: { sdenumire_Judet, sdenumire_Localitate } });
+    expect(place('CLUJ', 'Mun. Cluj-Napoca')).toEqual({ city: 'Cluj-Napoca', county: 'Cluj' });
+    expect(place('CARAŞ-SEVERIN', 'Sat Brebu Com. Brebu')).toEqual({
+      city: 'Sat Brebu Com. Brebu',
+      county: 'Caraș-Severin',
+    });
   });
 
   it('spune clar când CUI-ul nu există', async () => {

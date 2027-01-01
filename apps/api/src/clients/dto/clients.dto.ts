@@ -43,6 +43,17 @@ export class CreateClientDto {
   @IsOptionalText('Adresa', 500)
   address?: string | null;
 
+  @IsOptionalText('Localitatea', 100)
+  city?: string | null;
+
+  @IsOptionalText('Județul', 50)
+  county?: string | null;
+
+  /** Plătitor de TVA; null = neverificat. */
+  @IsOptional()
+  @IsBoolean({ message: 'Răspunsul la „plătitor de TVA” nu este valid.' })
+  isVatPayer?: boolean | null;
+
   @IsOptionalText('Persoana de contact', 200)
   contactPerson?: string | null;
 

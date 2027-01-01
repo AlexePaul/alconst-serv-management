@@ -1,7 +1,12 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { DEFAULT_MAX_UPLOAD_MB, DEFAULT_TASK_HORIZON_DAYS, todayIn } from '@alconst/shared';
+import {
+  type BillingMode,
+  DEFAULT_MAX_UPLOAD_MB,
+  DEFAULT_TASK_HORIZON_DAYS,
+  todayIn,
+} from '@alconst/shared';
 
 /** Unde este păstrat conținutul fișierelor încărcate. */
 export interface FilesConfig {
@@ -13,6 +18,16 @@ export interface FilesConfig {
   /** Doar pentru servicii compatibile S3 (ex. MinIO); pentru Amazon S3 rămâne necompletat. */
   s3Endpoint?: string;
   s3ForcePathStyle: boolean;
+}
+
+/** Legătura cu SmartBill. Datele de acces vin doar din mediu, niciodată din aplicație. */
+export interface SmartbillConfig {
+  mode: BillingMode;
+  baseUrl: string;
+  email: string;
+  token: string;
+  /** CIF-ul firmei, exact ca în contul SmartBill (cu „RO” dacă este plătitoare de TVA). */
+  cif: string;
 }
 
 /** Configurarea aplicației, citită și validată o singură dată la pornire. */
@@ -42,6 +57,7 @@ export class AppConfig {
   files: FilesConfig;
   /** Dimensiunea maximă a unui fișier încărcat, în MB. */
   maxUploadMb: number;
+  smartbill: SmartbillConfig;
 
   get isProduction(): boolean {
     return this.nodeEnv === 'production';
@@ -124,6 +140,26 @@ function loadFilesConfig(env: NodeJS.ProcessEnv, nodeEnv: string): FilesConfig {
   return files;
 }
 
+/**
+ * Modul trebuie ales explicit (`demo` sau `live`): simpla prezență a unui token nu este de ajuns
+ * ca aplicația să înceapă să emită facturi reale.
+ */
+function loadSmartbillConfig(env: NodeJS.ProcessEnv): SmartbillConfig {
+  const mode = env.SMARTBILL_MODE?.trim() || 'off';
+  if (mode !== 'off' && mode !== 'demo' && mode !== 'live') {
+    throw new Error('SMARTBILL_MODE trebuie să fie „off”, „demo” sau „live”.');
+  }
+  const value = (key: string) => (mode === 'live' ? required(env, key) : '');
+  const baseUrl = env.SMARTBILL_BASE_URL?.trim() || 'https://ws.smartbill.ro/SBORO/api';
+  return {
+    mode,
+    baseUrl: baseUrl.replace(/\/+$/, ''),
+    email: value('SMARTBILL_EMAIL'),
+    token: value('SMARTBILL_TOKEN'),
+    cif: value('SMARTBILL_CIF').replace(/\s+/g, '').toUpperCase(),
+  };
+}
+
 export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const nodeEnv = env.NODE_ENV ?? 'development';
   if (nodeEnv !== 'development' && nodeEnv !== 'test' && nodeEnv !== 'production') {
@@ -162,5 +198,6 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   config.taskHorizonDays = integer(env, 'TASK_HORIZON_DAYS', DEFAULT_TASK_HORIZON_DAYS, 1);
   config.files = loadFilesConfig(env, nodeEnv);
   config.maxUploadMb = integer(env, 'MAX_UPLOAD_MB', DEFAULT_MAX_UPLOAD_MB, 1);
+  config.smartbill = loadSmartbillConfig(env);
   return config;
 }

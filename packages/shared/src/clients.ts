@@ -51,6 +51,11 @@ export interface ClientListItemDto {
 export interface ClientDto extends ClientListItemDto {
   tradeRegisterNumber: string | null;
   address: string | null;
+  /** Localitatea (pentru București: sectorul) și județul, cerute de e-Factura. */
+  city: string | null;
+  county: string | null;
+  /** Null = încă neverificat. */
+  isVatPayer: boolean | null;
   legalRepresentative: string | null;
   notes: string | null;
   /** Când a fost confirmat ultima dată numărul de angajați (de regulă la o deplasare). */
@@ -80,6 +85,10 @@ export interface CompanyLookupDto {
   name: string;
   address: string | null;
   tradeRegisterNumber: string | null;
+  /** Localitatea și județul, în forma cerută de e-Factura (la București: sectorul). */
+  city: string | null;
+  county: string | null;
+  isVatPayer: boolean;
   /** Firma este declarată inactivă fiscal. */
   inactive: boolean;
   /** Firma a fost radiată. */

@@ -157,6 +157,8 @@ export class ClientsService {
     }
     if (fields.cui !== undefined && fields.cui !== existing.cui) {
       await this.assertCuiAvailable(fields.cui, id);
+      // Alt CUI înseamnă altă firmă: răspunsul vechi despre TVA nu mai este valabil.
+      if (fields.isVatPayer === undefined) fields.isVatPayer = null;
     }
 
     // Doar câmpurile trimise efectiv și care diferă de valoarea curentă.

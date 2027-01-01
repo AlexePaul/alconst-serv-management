@@ -148,6 +148,17 @@ către alte adrese (de exemplu interne). La deconectare, dispozitivul este dezab
 telefon folosit de mai multe persoane notificările să nu ajungă la altcineva. Cheile VAPID ale
 serverului sunt generate automat la prima utilizare și păstrate în baza de date (`app_settings`).
 
+**SmartBill** (doar în modul `live`): la emiterea unei facturi, serverul trimite către SmartBill
+datele de facturare ale clientului (denumire, CUI, adresă, localitate, județ, email) și liniile
+facturii. Emailul către client îl trimite SmartBill, din contul firmei. Emailul și tokenul contului
+SmartBill stau doar în variabilele de mediu ale API-ului: nu ajung în baza de date, în jurnal, în
+răspunsurile API-ului sau în browser. Un angajat poate emite, storna și încasa doar pentru clienții
+lui; setările de facturare și scoaterea din evidență a unei facturi sunt doar ale administratorilor.
+Fiecare dintre aceste acțiuni apare în jurnalul de activitate. În modul `demo` nu se trimite nimic.
+
+La prima factură a unui client, serverul cere o dată registrului ANAF localitatea, județul și
+calitatea de plătitor de TVA, trimițând doar CUI-ul.
+
 Reamintirile pentru un task al cărui responsabil are contul dezactivat ajung la responsabilii
 activi ai clientului sau, în lipsa lor, la administratori – adică doar la persoane care au deja
 acces la acel task.

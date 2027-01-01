@@ -52,6 +52,14 @@ export const ACTIVITY_ACTIONS = [
   'task.updated',
   'task.status_changed',
   'task.deleted',
+  'invoice.issued',
+  'invoice.reversed',
+  'invoice.payment_recorded',
+  'invoice.emailed',
+  'invoice.resolved',
+  'invoice.voided',
+  'billing.skipped',
+  'billing.settings_updated',
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
@@ -105,6 +113,14 @@ export const ACTIVITY_ACTION_LABELS: Record<ActivityAction, string> = {
   'task.updated': 'A modificat o activitate',
   'task.status_changed': 'A schimbat starea unei activități',
   'task.deleted': 'A șters o activitate',
+  'invoice.issued': 'A emis o factură',
+  'invoice.reversed': 'A stornat o factură',
+  'invoice.payment_recorded': 'A înregistrat o încasare',
+  'invoice.emailed': 'A trimis o factură pe email',
+  'invoice.resolved': 'A lămurit o factură de verificat',
+  'invoice.voided': 'A scos o factură din evidență',
+  'billing.skipped': 'A trecut un client la „nu se facturează” într-o lună',
+  'billing.settings_updated': 'A modificat setările de facturare',
 };
 
 export interface ActivityLogDto {
