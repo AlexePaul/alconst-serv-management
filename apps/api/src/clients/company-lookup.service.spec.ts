@@ -37,6 +37,7 @@ describe('CompanyLookupService', () => {
       county: 'București',
       isVatPayer: true,
       inactive: false,
+      struckOff: false,
     });
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(init.body).toBe('[{"cui":14399840,"data":"2027-01-01"}]');

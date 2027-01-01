@@ -104,4 +104,20 @@ describe('Notificări pe telefon – Web Push (e2e)', () => {
     });
     expect(notification.pushedAt).not.toBeNull();
   });
+
+  it('la resetarea parolei, dispozitivele nu mai primesc notificări', async () => {
+    await t.createUser({ email: 'admin@test.ro', firstName: 'Admin' });
+    const admin = await t.login('admin@test.ro');
+    await post(
+      '/api/push/subscribe',
+      ana.cookie,
+      subscription('https://fcm.googleapis.com/fcm/send/pierdut'),
+    ).expect(201);
+    expect(await t.prisma.db.pushSubscription.count({ where: { userId: ana.id } })).toBe(1);
+
+    await post(`/api/users/${ana.id}/reset-password`, admin, {
+      password: 'alta-parola-temporara',
+    }).expect(200);
+    expect(await t.prisma.db.pushSubscription.count({ where: { userId: ana.id } })).toBe(0);
+  });
 });

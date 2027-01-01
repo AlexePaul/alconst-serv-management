@@ -55,10 +55,18 @@ const skippedLabel = computed(() => {
 })
 
 /** Bifa pusă din greșeală: activitățile redevin de făcut. */
-async function undo(targets: TaskDto[]) {
+async function undo(targets: TaskDto[], previousHeadcount?: number) {
   try {
     for (const target of targets) {
-      await api(`/tasks/${target.id}`, { method: 'PATCH', body: { status: target.status } })
+      await api(`/tasks/${target.id}`, {
+        method: 'PATCH',
+        body: {
+          status: target.status,
+          // Totul revine la ce era: și bifa de fișe, și numărul de angajați notat acum.
+          ...(target.kind === 'VISIT' ? { sheetsCompleted: target.sheetsCompleted } : {}),
+          ...(previousHeadcount !== undefined && target === targets[targets.length - 1] ? { clientEmployeeCount: previousHeadcount } : {})
+        }
+      })
     }
     toast.add({ title: 'Bifa a fost anulată', color: 'neutral', icon: 'i-lucide-undo-2' })
   } catch (error) {
@@ -74,6 +82,8 @@ async function finish(sheetsCompleted?: boolean) {
   loading.value = sheetsCompleted === undefined ? 'plain' : sheetsCompleted ? 'with' : 'without'
   // Întâi cele rămase din urmă, apoi task-ul curent; fiecare apare separat în istoricul lui.
   const targets = includeSkipped.value ? [...props.skipped, current] : [current]
+  const known = current.client?.employeeCount
+  const previousHeadcount = reported !== undefined && typeof known === 'number' && known !== reported ? known : undefined
   let finished = 0
   try {
     for (const target of targets) {
@@ -99,7 +109,7 @@ async function finish(sheetsCompleted?: boolean) {
       color: 'success',
       icon: 'i-lucide-check',
       duration: 7000,
-      actions: [{ label: 'Anulează', color: 'neutral', variant: 'outline', onClick: () => { undo(targets) } }]
+      actions: [{ label: 'Anulează', color: 'neutral', variant: 'outline', onClick: () => { undo(targets, previousHeadcount) } }]
     })
     open.value = false
     emit('done')

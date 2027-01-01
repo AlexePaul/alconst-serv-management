@@ -182,7 +182,12 @@ defineExpose({ openCreate })
           >
             <UIcon :name="TASK_KIND_ICONS[obligation.kind]" class="size-4" />
           </div>
-          <button type="button" class="min-w-0 flex-1 text-left" @click="openEdit(obligation)">
+          <component
+            :is="obligation.canManage ? 'button' : 'div'"
+            :type="obligation.canManage ? 'button' : undefined"
+            class="min-w-0 flex-1 text-left"
+            @click="obligation.canManage && openEdit(obligation)"
+          >
             <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span class="font-medium text-highlighted">{{ obligation.title }}</span>
               <UBadge
@@ -219,7 +224,7 @@ defineExpose({ openCreate })
                 <UIcon name="i-lucide-user-round" class="size-3.5" />{{ obligation.assignee ? `${obligation.assignee.firstName} ${obligation.assignee.lastName}` : 'Fără responsabil' }}
               </span>
             </p>
-          </button>
+          </component>
           <div class="hidden shrink-0 text-right text-sm sm:block">
             <p class="text-muted">
               Următorul termen
@@ -228,7 +233,7 @@ defineExpose({ openCreate })
               {{ obligation.nextDueDate ? formatDate(obligation.nextDueDate) : '—' }}
             </p>
           </div>
-          <UDropdownMenu :items="actions(obligation)" :content="{ align: 'end' }">
+          <UDropdownMenu v-if="obligation.canManage" :items="actions(obligation)" :content="{ align: 'end' }">
             <UButton
               color="neutral"
               variant="ghost"

@@ -75,7 +75,11 @@ descrie măsurile implementate în Etapa 1 și ce rămâne de făcut.
   acordul ambilor colegi. Nimeni nu își poate aproba singur cererea, iar cererile sunt vizibile
   doar celor doi implicați și administratorilor. Un angajat poate cere preluarea unui client doar
   dacă a executat deja un task pentru el.
-- **Notificări**: fiecare utilizator își vede doar propriile notificări.
+- **Notificări**: fiecare utilizator își vede doar propriile notificări. La resetarea sau
+  schimbarea parolei, dispozitivele utilizatorului nu mai primesc notificări pe telefon până la
+  următoarea deschidere a aplicației din cont (un telefon pierdut nu mai arată nume de clienți).
+- **Activități încheiate la clientul altcuiva**: rămân vizibile celui care le-a făcut, dar după
+  24 de ore nu le mai poate modifica; până atunci poate anula bifa sau confirma fișele.
 - **Documente**: fișierele unui client sunt accesibile doar responsabililor lui și
   administratorilor; secțiunea generală, tuturor utilizatorilor. Pentru ceilalți, dosarele și
   fișierele „nu există”.

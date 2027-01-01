@@ -57,13 +57,19 @@ export class ClientTransfersService {
 
     if (!isAdmin) {
       // Cel care predă trebuie să fie chiar responsabilul clientului. Cel care preia trebuie să
-      // cunoască deja clientul printr-un task care i-a fost atribuit – altfel nu are de unde ști
-      // că acest client există, iar răspunsul este „nu există”.
+      // fi făcut deja o activitate la client – altfel nu are de unde ști că acest client există,
+      // iar răspunsul este „nu există”.
       const isResponsible = responsibleIds.includes(me.id);
       const isGiver = isResponsible && fromUserId === me.id;
       const isTaker =
         toUserId === me.id &&
-        (await this.prisma.db.task.count({ where: { clientId, assigneeId: me.id } })) > 0;
+        (await this.prisma.db.task.count({
+          where: {
+            clientId,
+            status: 'DONE',
+            OR: [{ assigneeId: me.id }, { completedById: me.id }],
+          },
+        })) > 0;
       if (!isGiver && !isTaker) {
         if (isResponsible) {
           throw AppException.forbidden('Poți preda doar clienții la care ești tu responsabil.');

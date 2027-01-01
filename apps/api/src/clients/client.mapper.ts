@@ -71,7 +71,18 @@ export function estimateFees(fees: FeeAmounts[]): number {
   );
 }
 
-export function toClientDto(row: ClientDetailRow): ClientDto {
+/**
+ * Contractul este în vigoare la data dată (`YYYY-MM-DD`): a început și nu a expirat. Aceeași
+ * regulă ca la venitul total de pe pagina principală.
+ */
+function inForce(contract: { startDate: Date; endDate: Date | null }, today: string): boolean {
+  return (
+    formatDateOnly(contract.startDate) <= today &&
+    (contract.endDate === null || formatDateOnly(contract.endDate) >= today)
+  );
+}
+
+export function toClientDto(row: ClientDetailRow, today: string): ClientDto {
   return {
     ...toClientListItem(row),
     tradeRegisterNumber: row.tradeRegisterNumber,
@@ -83,7 +94,11 @@ export function toClientDto(row: ClientDetailRow): ClientDto {
     notes: row.notes,
     employeeCountCheckedAt: row.employeeCountCheckedAt?.toISOString() ?? null,
     services: row.services.map((entry) => entry.service),
-    monthlyEstimate: estimateFees(row.contracts.flatMap((contract) => contract.fees)),
+    monthlyEstimate: estimateFees(
+      row.contracts
+        .filter((contract) => inForce(contract, today))
+        .flatMap((contract) => contract.fees),
+    ),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

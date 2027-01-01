@@ -75,9 +75,11 @@ async function lookup() {
     if (company.city) state.city = company.city
     if (company.county) state.county = company.county
     if (company.tradeRegisterNumber) state.tradeRegisterNumber = company.tradeRegisterNumber
-    lookupMessage.value = company.inactive
-      ? { text: 'Atenție: firma este declarată inactivă la ANAF.', tone: 'text-warning' }
-      : { text: 'Datele au fost completate de la ANAF. Le poți schimba.', tone: 'text-success' }
+    lookupMessage.value = company.struckOff
+      ? { text: 'Atenție: firma apare ca radiată la ANAF.', tone: 'text-warning' }
+      : company.inactive
+        ? { text: 'Atenție: firma este declarată inactivă la ANAF.', tone: 'text-warning' }
+        : { text: 'Datele au fost completate de la ANAF. Le poți schimba.', tone: 'text-success' }
   } catch (error) {
     lookupMessage.value = { text: apiErrorMessage(error), tone: 'text-error' }
   } finally {

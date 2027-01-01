@@ -401,6 +401,8 @@ export interface ObligationDto {
   /** Următorul termen: cel mai apropiat task deschis sau următoarea apariție calculată. */
   nextDueDate: string | null;
   openTaskCount: number;
+  /** Utilizatorul curent o poate modifica sau șterge (nu doar vedea). */
+  canManage: boolean;
   createdAt: string;
   updatedAt: string;
 }

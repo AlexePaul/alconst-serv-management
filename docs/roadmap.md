@@ -131,6 +131,20 @@ Scop: cine pleacă pe teren să nu aibă nevoie de formular ca să afle unde mer
 - [x] Ecran de pornire pe iPhone și Android, ferestre care urcă de jos, „trage pentru actualizare”,
       capturi în fereastra de instalare de pe Android
 
+Verificare independentă a întregii ramuri (1 ianuarie 2027), cu reparații:
+
+- formularul unei activități nu mai salvează peste alta deschisă între timp dintr-o notificare;
+- la resetarea parolei, telefonul nu mai primește notificări;
+- schimbarea responsabililor îi anunță pe cei implicați; un client rămas fără responsabili nu
+  mai lasă activitățile la cel scos;
+- venitul lunar estimat numără aceleași contracte pe pagina clientului și pe pagina principală;
+- notificările de dimineață nu mai anunță ce a fost deja făcut sau termenul de ieri;
+- „Anulează” după o bifă readuce și fișele, și numărul de angajați;
+- „Mută ziua” cere apăsarea pe „Mută”; butonul „Înapoi” închide fereastra și pe primul ecran;
+- preluarea unui client poate fi cerută doar după o deplasare făcută acolo.
+
+Întrebările de business rămase sunt în chestionarul trimis firmei.
+
 „Navighează” deschide aplicația de hărți a telefonului cu adresa clientului, doar la apăsare.
 
 ### Amânat: confirmarea deplasărilor prin email

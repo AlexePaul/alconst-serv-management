@@ -81,7 +81,25 @@ export class ObligationsService {
       }),
       this.prisma.db.obligation.count({ where }),
     ]);
-    return { items: rows.map((row) => this.toDto(row)), total };
+    // Un coleg care doar face deplasările unui client vede programul, dar nu îl poate schimba.
+    const manageable =
+      auth.user.role === 'ADMIN'
+        ? null
+        : new Set(
+            (
+              await this.prisma.db.obligation.findMany({
+                where: {
+                  id: { in: rows.map((row) => row.id) },
+                  ...this.access.obligationManageScope(auth.user),
+                },
+                select: { id: true },
+              })
+            ).map((row) => row.id),
+          );
+    return {
+      items: rows.map((row) => this.toDto(row, manageable?.has(row.id) ?? true)),
+      total,
+    };
   }
 
   async create(
@@ -368,7 +386,7 @@ export class ObligationsService {
     }
   }
 
-  private toDto(row: Row): ObligationDto {
+  private toDto(row: Row, canManage = true): ObligationDto {
     const startDate = formatDateOnly(row.startDate);
     const endDate = row.endDate ? formatDateOnly(row.endDate) : null;
     const openTask = row.tasks[0];
@@ -380,6 +398,7 @@ export class ObligationsService {
       : null;
     return {
       id: row.id,
+      canManage,
       title: row.title,
       description: row.description,
       kind: row.kind,

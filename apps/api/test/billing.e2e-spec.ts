@@ -39,6 +39,7 @@ describe('Facturarea prin SmartBill (e2e)', () => {
         county: 'Cluj',
         isVatPayer: true,
         inactive: false,
+        struckOff: false,
       });
     };
   });

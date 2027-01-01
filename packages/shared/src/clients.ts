@@ -91,6 +91,8 @@ export interface CompanyLookupDto {
   isVatPayer: boolean;
   /** Firma este declarată inactivă fiscal. */
   inactive: boolean;
+  /** Firma a fost radiată. */
+  struckOff: boolean;
 }
 
 // --- Persoane de contact -----------------------------------------------------------------------

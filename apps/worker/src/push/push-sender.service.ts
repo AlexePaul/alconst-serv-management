@@ -62,7 +62,7 @@ export class PushSenderService {
             keys: { p256dh: subscription.p256dh, auth: subscription.auth },
           },
           body,
-          { vapidDetails, TTL: TTL_SECONDS, urgency: 'normal' },
+          { vapidDetails, TTL: TTL_SECONDS, urgency: 'normal', timeout: 15_000 },
         );
         await this.db.pushSubscription.update({
           where: { id: subscription.id },

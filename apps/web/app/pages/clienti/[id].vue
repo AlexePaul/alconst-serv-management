@@ -72,6 +72,13 @@ const responsiblesOpen = ref(false)
 const statusOpen = ref(false)
 const busy = ref(false)
 
+// La finalizarea unei deplasări se poate schimba numărul de angajați: fișa clientului se
+// reîncarcă, altfel formularul „Modifică” ar salva înapoi numărul vechi.
+function onTasksChanged() {
+  tasksList.value?.refresh()
+  refresh()
+}
+
 function onSaved(saved: ClientDto) {
   client.value = saved
 }
@@ -431,7 +438,12 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
                     @click="tasksList?.openCreate()"
                   />
                 </div>
-                <TasksList ref="tasksList" :client-id="client.id" :client-name="client.name" />
+                <TasksList
+                  ref="tasksList"
+                  :client-id="client.id"
+                  :client-name="client.name"
+                  @changed="refresh()"
+                />
               </section>
               <section>
                 <div class="mb-3 flex items-center justify-between gap-3">
@@ -461,7 +473,7 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
           ref="dialogs"
           :client-id="client.id"
           :client-name="client.name"
-          @changed="tasksList?.refresh()"
+          @changed="onTasksChanged"
         />
         <BillingInvoiceFormModal
           v-model:open="invoiceOpen"

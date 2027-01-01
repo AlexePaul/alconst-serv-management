@@ -453,6 +453,15 @@ describe('Clienți, puncte de lucru și contracte (e2e)', () => {
       );
     });
 
+    it('un contract expirat, dar neînchis, nu intră în estimare pe nicio pagină', async () => {
+      const { client, contract } = await setup();
+      await patch(`/api/contracts/${contract.id}`, ana.cookie, { endDate: '2026-06-30' }).expect(
+        200,
+      );
+      expect((await get(`/api/clients/${client.id}`, ana.cookie)).body.monthlyEstimate).toBe(0);
+      expect((await get('/api/clients/summary', ana.cookie)).body.monthlyEstimate).toBe(0);
+    });
+
     it('un contract încheiat rămâne în evidență, cu tarifele lui, dar iese din estimare', async () => {
       const { client, contract } = await setup();
       expect((await get(`/api/clients/${client.id}`, ana.cookie)).body.monthlyEstimate).toBe(500);
@@ -495,7 +504,7 @@ describe('Clienți, puncte de lucru și contracte (e2e)', () => {
         clientId: client.id,
         number: '12/2026',
         startDate: '2026-01-01',
-        endDate: '2026-12-31',
+        endDate: '2099-12-31',
         fees: [
           { serviceId: service.id, amount: 400, frequencyUnit: 'MONTH' },
           {
