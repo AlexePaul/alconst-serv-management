@@ -1,74 +1,63 @@
 <script setup lang="ts">
-useHead({ title: 'Acasă' })
+useHead({ title: 'Azi' })
 
-const { user, isAdmin } = useAuth()
+const { isAdmin } = useAuth()
 
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-  if (hour < 11) return 'Bună dimineața'
-  if (hour < 18) return 'Bună ziua'
-  return 'Bună seara'
-})
-
-const today = formatLongDate(new Date())
+const scope = ref<'mine' | 'all'>('mine')
+const scopeItems = [
+  { label: 'Ale mele', value: 'mine' },
+  { label: 'Ale tuturor', value: 'all' }
+]
 </script>
 
 <template>
   <UDashboardPanel id="home">
     <template #header>
-      <UDashboardNavbar title="Acasă" />
+      <UDashboardNavbar title="Alconst Serv">
+        <template #right>
+          <USelect
+            v-model="scope"
+            :items="scopeItems"
+            aria-label="Ale cui activități"
+            variant="ghost"
+            class="w-34"
+          />
+          <NotificationBell />
+          <UButton
+            to="/task-uri?nou=1"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-plus"
+            label="Adaugă activitate"
+            class="hidden lg:inline-flex"
+          />
+          <UButton
+            to="/clienti?nou=1"
+            icon="i-lucide-plus"
+            label="Adaugă client"
+            class="hidden lg:inline-flex"
+          />
+        </template>
+      </UDashboardNavbar>
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-6xl space-y-6">
-        <header>
-          <h1 class="text-2xl font-semibold text-highlighted">
-            {{ greeting }}, {{ user?.firstName }}
-          </h1>
-          <p class="mt-1 text-sm text-muted first-letter:uppercase">
-            {{ today }}
-          </p>
-        </header>
-
-        <section aria-labelledby="quick-actions">
-          <h2 id="quick-actions" class="sr-only">
-            Acțiuni rapide
-          </h2>
-          <div class="flex flex-wrap gap-2">
-            <UButton to="/clienti?nou=1" icon="i-lucide-building-2" label="Adaugă client" />
-            <UButton
-              to="/task-uri?nou=1"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-plus"
-              label="Adaugă activitate"
-            />
-            <UButton
-              v-if="isAdmin"
-              to="/utilizatori?nou=1"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-user-cog"
-              label="Adaugă utilizator"
-            />
-          </div>
-        </section>
-
-        <DashboardSystemStatus v-if="isAdmin" />
-
+      <div class="mx-auto w-full max-w-6xl space-y-8">
         <DashboardTransferRequests @changed="refreshNuxtData(['dashboard:clients-summary', 'dashboard:tasks-overview'])" />
 
-        <DashboardTasksOverview />
+        <DashboardToday :scope="scope" />
 
         <PhoneSetupCard />
+
+        <DashboardSystemStatus v-if="isAdmin" />
 
         <DashboardClientsSummary />
 
         <DashboardRecentActivity v-if="isAdmin" />
 
-        <p class="text-center text-sm text-muted">
+        <p class="text-center text-muted">
           Nu știi de unde să începi?
-          <NuxtLink to="/ajutor" class="font-medium text-primary hover:underline">Vezi cum se folosește aplicația</NuxtLink>
+          <NuxtLink to="/ajutor" class="font-semibold text-primary hover:underline">Vezi cum se folosește aplicația</NuxtLink>
         </p>
       </div>
     </template>

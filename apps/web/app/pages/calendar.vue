@@ -93,6 +93,23 @@ function move(direction: 1 | -1) {
   else cursor.value = addDays(cursor.value, direction * (view.value === 'week' ? 7 : 1))
 }
 
+/** Pe telefon, luna se schimbă și prin glisare, ca în calendarul telefonului. */
+let touchStart: { x: number, y: number } | null = null
+const swipe = {
+  onTouchstartPassive: (event: TouchEvent) => {
+    const touch = event.touches[0]
+    touchStart = touch && event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null
+  },
+  onTouchendPassive: (event: TouchEvent) => {
+    const touch = event.changedTouches[0]
+    if (!touchStart || !touch) return
+    const dx = touch.clientX - touchStart.x
+    const dy = touch.clientY - touchStart.y
+    touchStart = null
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) move(dx < 0 ? 1 : -1)
+  }
+}
+
 function goToday() {
   cursor.value = today
 }
@@ -114,22 +131,15 @@ function chipClass(task: TaskDto): string {
 
 // --- Acțiuni ---------------------------------------------------------------------------------
 
-const formOpen = ref(false)
-const selected = ref<TaskDto | null>(null)
-const createDate = ref(today)
+const dialogs = useTemplateRef('dialogs')
 
 function openTask(task: TaskDto) {
-  selected.value = task
-  formOpen.value = true
+  dialogs.value?.show(task)
 }
 
 function openCreate(day: string) {
-  selected.value = null
-  createDate.value = day
-  formOpen.value = true
+  dialogs.value?.create({ dueDate: day })
 }
-
-const { toggle, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(() => refresh())
 </script>
 
 <template>
@@ -140,15 +150,10 @@ const { toggle, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(()
           <UButton
             icon="i-lucide-plus"
             label="Adaugă activitate"
-            class="hidden sm:inline-flex"
+            class="hidden lg:inline-flex"
             @click="openCreate(cursor)"
           />
-          <UButton
-            icon="i-lucide-plus"
-            aria-label="Adaugă activitate"
-            class="sm:hidden"
-            @click="openCreate(cursor)"
-          />
+          <NotificationBell />
         </template>
       </UDashboardNavbar>
 
@@ -228,7 +233,7 @@ const { toggle, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(()
 
         <!-- Lună -->
         <template v-if="view === 'month'">
-          <div class="overflow-hidden rounded-lg border border-default bg-default" :class="status === 'pending' ? 'opacity-70' : ''">
+          <div class="overflow-hidden rounded-xl bg-default" v-bind="swipe" :class="status === 'pending' ? 'opacity-70' : ''">
             <div class="grid grid-cols-7 border-b border-default bg-elevated/50 text-center text-xs font-medium text-muted">
               <div v-for="weekday in WEEKDAYS" :key="weekday" class="py-2">
                 {{ weekday }}
@@ -239,7 +244,7 @@ const { toggle, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(()
                 v-for="day in days"
                 :key="day"
                 class="group relative min-h-14 border-b border-r border-default p-1 [&:nth-child(7n)]:border-r-0 md:min-h-28 md:p-1.5"
-                :class="[inCurrentMonth(day) ? '' : 'bg-elevated/30', day === cursor ? 'max-md:bg-primary/5' : '']"
+                :class="[inCurrentMonth(day) ? '' : 'bg-elevated/30', day === cursor ? 'max-md:bg-primary/10' : '']"
               >
                 <div class="flex items-center justify-between">
                   <button
@@ -276,7 +281,7 @@ const { toggle, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(()
                     @click="openTask(task)"
                   >
                     <span v-if="task.startTime" class="font-semibold tabular-nums">{{ task.startTime }}</span>
-                    {{ task.title }}
+                    {{ taskHeading(task) }}
                   </button>
                   <button
                     v-if="tasksOn(day).length > 3"
@@ -321,15 +326,15 @@ const { toggle, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(()
                 @click="openCreate(cursor)"
               />
             </div>
-            <ul v-if="tasksOn(cursor).length" class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default">
+            <ul v-if="tasksOn(cursor).length" class="divide-y divide-default overflow-hidden rounded-xl bg-default">
               <li v-for="task in tasksOn(cursor)" :key="task.id">
                 <TasksTaskRow
                   :task="task"
                   :today="today"
-                  :busy="busyId === task.id"
+                  hide-due
+                  :busy="dialogs?.busyId === task.id"
                   @open="openTask(task)"
-                  @toggle="toggle(task)"
-                  @changed="refresh()"
+                  @toggle="dialogs?.toggle(task)"
                 />
               </li>
             </ul>
@@ -340,11 +345,11 @@ const { toggle, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(()
         </template>
 
         <!-- Săptămână -->
-        <div v-else-if="view === 'week'" class="grid grid-cols-1 gap-3 md:grid-cols-7 md:gap-0 md:overflow-hidden md:rounded-lg md:border md:border-default md:bg-default" :class="status === 'pending' ? 'opacity-70' : ''">
+        <div v-else-if="view === 'week'" class="grid grid-cols-1 gap-3 md:grid-cols-7 md:gap-0 md:overflow-hidden md:rounded-xl md:bg-default" :class="status === 'pending' ? 'opacity-70' : ''">
           <div
             v-for="(day, index) in days"
             :key="day"
-            class="min-w-0 rounded-lg border border-default bg-default md:min-h-96 md:rounded-none md:border-0 md:border-r md:last:border-r-0"
+            class="min-w-0 rounded-xl bg-default md:min-h-96 md:rounded-none md:border-0 md:border-r md:last:border-r-0"
           >
             <div class="flex items-center justify-between gap-2 border-b border-default px-3 py-2" :class="day === today ? 'bg-primary/5' : 'bg-elevated/40'">
               <button type="button" class="text-left text-sm" @click="openDay(day)">
@@ -382,15 +387,15 @@ const { toggle, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(()
 
         <!-- Zi -->
         <template v-else>
-          <ul v-if="tasksOn(cursor).length" class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default">
+          <ul v-if="tasksOn(cursor).length" class="divide-y divide-default overflow-hidden rounded-xl bg-default">
             <li v-for="task in tasksOn(cursor)" :key="task.id">
               <TasksTaskRow
                 :task="task"
                 :today="today"
-                :busy="busyId === task.id"
+                hide-due
+                :busy="dialogs?.busyId === task.id"
                 @open="openTask(task)"
-                @toggle="toggle(task)"
-                @changed="refresh()"
+                @toggle="dialogs?.toggle(task)"
               />
             </li>
           </ul>
@@ -404,19 +409,7 @@ const { toggle, busyId, dialogOpen, dialogTask, skipped } = useTaskCompletion(()
         </template>
       </div>
 
-      <TasksCompleteDialog
-        v-model:open="dialogOpen"
-        :task="dialogTask"
-        :skipped="skipped"
-        @done="refresh()"
-      />
-      <TasksTaskFormModal
-        v-model:open="formOpen"
-        :task="selected"
-        :defaults="{ dueDate: createDate }"
-        @saved="refresh()"
-        @deleted="refresh()"
-      />
+      <TasksTaskDialogs ref="dialogs" @changed="refresh()" />
     </template>
   </UDashboardPanel>
 </template>

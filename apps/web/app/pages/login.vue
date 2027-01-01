@@ -41,12 +41,9 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
 <template>
   <div>
-    <h1 class="text-xl font-semibold text-highlighted">
-      Autentificare
+    <h1 class="text-2xl font-bold text-highlighted">
+      Intră în cont
     </h1>
-    <p class="mt-1 text-sm text-muted">
-      Introdu datele contului tău pentru a continua.
-    </p>
 
     <UAlert
       v-if="errorMessage"
@@ -58,7 +55,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     />
 
     <UForm
-
       novalidate
       :schema="schema"
       :state="state"
@@ -73,7 +69,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
           autocomplete="username"
           inputmode="email"
           placeholder="nume@alconst-serv.ro"
-          autofocus
           class="w-full"
         />
       </UFormField>
@@ -90,7 +85,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       <UButton
         type="submit"
         block
-        size="lg"
+        size="xl"
         :loading="loading"
         label="Intră în cont"
       />

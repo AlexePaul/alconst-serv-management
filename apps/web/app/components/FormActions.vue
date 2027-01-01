@@ -20,6 +20,11 @@ defineEmits<{ cancel: [] }>()
       :disabled="loading"
       @click="$emit('cancel')"
     />
-    <UButton type="submit" :loading="loading" :label="submitLabel" />
+    <UButton
+      type="submit"
+      class="justify-center max-sm:flex-1"
+      :loading="loading"
+      :label="submitLabel"
+    />
   </div>
 </template>

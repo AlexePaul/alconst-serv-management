@@ -35,6 +35,22 @@ const tab = computed<string>({
 })
 /** Lista de task-uri se reîncarcă atunci când o obligație generează sau șterge task-uri. */
 const tasksList = useTemplateRef('tasksList')
+const dialogs = useTemplateRef('dialogs')
+const { isAndroid } = useDeviceInfo()
+
+/** Butoanele de sub nume: iconița deasupra, ca într-o agendă telefonică. */
+const quickUi = { base: 'flex-col gap-1 px-1 py-2.5 justify-center bg-primary text-inverted', label: 'text-sm' }
+
+/** Ce știm despre client, într-un singur rând. */
+const summary = computed(() => {
+  if (!client.value) return ''
+  const { employeeCount, locationCount, monthlyEstimate } = client.value
+  return [
+    employeeCount === null ? null : countLabel(employeeCount, 'angajat', 'angajați'),
+    locationCount > 0 ? countLabel(locationCount, 'punct de lucru', 'puncte de lucru') : null,
+    monthlyEstimate > 0 ? `${formatMoney(monthlyEstimate)} pe lună` : null
+  ].filter(Boolean).join(', ')
+})
 const tabs = computed<TabsItem[]>(() => [
   // Pe telefon încap primele trei: cele folosite cel mai des pe teren sunt primele.
   { label: 'Detalii', value: 'details', icon: 'i-lucide-info', slot: 'details' },
@@ -116,13 +132,14 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
 <template>
   <UDashboardPanel id="client">
     <template #header>
-      <UDashboardNavbar :title="client?.name ?? 'Client'">
+      <UDashboardNavbar title="Client" :toggle="false">
         <template #leading>
           <UButton
             to="/clienti"
             color="neutral"
             variant="ghost"
             icon="i-lucide-arrow-left"
+            class="-ml-2"
             aria-label="Înapoi la lista de clienți"
           />
         </template>
@@ -176,45 +193,50 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
       </div>
 
       <div v-else class="mx-auto w-full max-w-6xl space-y-6">
-        <!-- Rezumat -->
-        <div class="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border border-default bg-default px-4 py-4 sm:px-6">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-lg font-semibold text-highlighted">
-                {{ client.name }}
-              </h2>
-              <StatusBadge :active="client.isActive" inactive-label="Arhivat" />
-            </div>
-            <p class="text-sm text-muted">
-              CUI {{ client.cui }}
-            </p>
+        <!-- Cine este și cum ajungi la el -->
+        <div>
+          <h1 class="text-3xl font-extrabold leading-tight text-highlighted">
+            {{ client.name }}
+          </h1>
+          <p v-if="!client.isActive" class="mt-1 font-semibold text-warning">
+            Client arhivat
+          </p>
+          <p class="mt-1 text-default">
+            {{ summary }}
+          </p>
+
+          <div class="mt-4 grid auto-cols-fr grid-flow-col gap-2 sm:max-w-xl">
+            <UButton
+              v-if="phoneHref(client.phone)"
+              :to="phoneHref(client.phone)!"
+              icon="i-lucide-phone"
+              label="Sună"
+              :ui="quickUi"
+            />
+            <UButton
+              v-if="directionsHref(client.address)"
+              :to="directionsHref(client.address, isAndroid)!"
+              target="_blank"
+              icon="i-lucide-navigation"
+              label="Navighează"
+              :ui="quickUi"
+            />
+            <UButton
+              v-if="client.email"
+              :to="`mailto:${client.email}`"
+              icon="i-lucide-mail"
+              label="Scrie"
+              :ui="quickUi"
+            />
+            <UButton
+              v-if="client.isActive"
+              icon="i-lucide-car"
+              label="Deplasare"
+              aria-label="Adaugă o deplasare"
+              :ui="quickUi"
+              @click="dialogs?.create({ kind: 'VISIT' })"
+            />
           </div>
-          <dl class="flex flex-wrap gap-x-8 gap-y-2 text-sm sm:ml-auto">
-            <div>
-              <dt class="text-muted">
-                Angajați
-              </dt>
-              <dd class="font-semibold text-highlighted" :title="client.employeeCountCheckedAt ? `Confirmat la ${formatDateTime(client.employeeCountCheckedAt)}` : undefined">
-                {{ client.employeeCount ?? '—' }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-muted">
-                Puncte de lucru
-              </dt>
-              <dd class="font-semibold text-highlighted">
-                {{ client.locationCount }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-muted">
-                Venit lunar estimat
-              </dt>
-              <dd class="font-semibold text-highlighted">
-                {{ client.monthlyEstimate > 0 ? formatMoney(client.monthlyEstimate) : '—' }}
-              </dd>
-            </div>
-          </dl>
         </div>
 
         <UAlert
@@ -233,7 +255,7 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
           :items="tabs"
           variant="link"
           :unmount-on-hide="false"
-          :ui="{ list: 'overflow-x-auto', trigger: 'shrink-0', label: 'overflow-visible whitespace-nowrap', content: 'pt-4' }"
+          :ui="{ list: 'overflow-x-auto', trigger: 'shrink-0', leadingIcon: 'max-sm:hidden', label: 'overflow-visible whitespace-nowrap', content: 'pt-4' }"
         >
           <template #details>
             <div class="grid gap-6 lg:grid-cols-2">
@@ -252,28 +274,28 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
                       {{ client.cui }}
                     </dd>
                   </div>
-                  <div>
+                  <div v-if="client.tradeRegisterNumber">
                     <dt class="text-muted">
                       Nr. Registrul Comerțului
                     </dt>
                     <dd class="text-highlighted">
-                      {{ orDash(client.tradeRegisterNumber) }}
+                      {{ client.tradeRegisterNumber }}
                     </dd>
                   </div>
-                  <div>
+                  <div v-if="client.address">
                     <dt class="text-muted">
                       Adresă
                     </dt>
                     <dd class="text-highlighted">
-                      {{ orDash(client.address) }}
+                      {{ client.address }}
                     </dd>
                   </div>
-                  <div>
+                  <div v-if="client.legalRepresentative">
                     <dt class="text-muted">
                       Reprezentant legal
                     </dt>
                     <dd class="text-highlighted">
-                      {{ orDash(client.legalRepresentative) }}
+                      {{ client.legalRepresentative }}
                     </dd>
                   </div>
                 </dl>
@@ -383,6 +405,12 @@ const moreActions = computed<DropdownMenuItem[][]>(() => {
           </template>
         </UTabs>
 
+        <TasksTaskDialogs
+          ref="dialogs"
+          :client-id="client.id"
+          :client-name="client.name"
+          @changed="tasksList?.refresh()"
+        />
         <ClientsClientFormModal v-model:open="editOpen" :client="client" @saved="onSaved" />
         <ClientsClientServicesModal v-model:open="servicesOpen" :client="client" @saved="onSaved" />
         <ClientsResponsiblesModal

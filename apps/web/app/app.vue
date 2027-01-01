@@ -4,7 +4,7 @@ import { ro } from '@nuxt/ui/locale'
 const colorMode = useColorMode()
 
 /** Ecran de telefon (bara de navigare de jos este vizibilă). */
-const compact = ref(false)
+const compact = useCompact()
 onMounted(() => {
   const query = window.matchMedia('(max-width: 1023px)')
   compact.value = query.matches
@@ -19,7 +19,7 @@ useHead({
     {
       key: 'theme-color',
       name: 'theme-color',
-      content: computed(() => (colorMode.value === 'dark' ? '#0f172a' : '#ffffff'))
+      content: computed(() => (colorMode.value === 'dark' ? '#0d1322' : '#e9edf5'))
     }
   ]
 })
@@ -32,7 +32,7 @@ useHead({
     :toaster="{
       position: compact ? 'bottom-center' : 'top-right',
       max: 3,
-      ui: { viewport: 'max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]' }
+      ui: { viewport: 'max-lg:bottom-[calc(5rem+env(safe-area-inset-bottom))]' }
     }"
   >
     <NuxtPwaManifest />

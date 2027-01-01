@@ -116,7 +116,7 @@ async function finish(sheetsCompleted?: boolean) {
   <UModal
     v-model:open="open"
     :title="isVisit ? 'Ai făcut deplasarea?' : 'Ai făcut activitatea?'"
-    :description="task ? [task.title, task.client?.name, taskPeriodLabel(task) ?? formatDate(task.dueDate)].filter(Boolean).join(' · ') : undefined"
+    :description="task ? [isPlainVisit(task) ? null : task.title, task.client?.name, taskPeriodLabel(task) ?? formatDate(task.dueDate)].filter(Boolean).join(', ') : undefined"
     :dismissible="loading === null"
   >
     <template #body>
@@ -152,24 +152,29 @@ async function finish(sheetsCompleted?: boolean) {
       </UFormField>
 
       <template v-if="isVisit">
-        <p class="text-sm text-default">
+        <p class="text-base font-semibold text-highlighted">
           Au fost completate fișele{{ skipped.length > 0 && includeSkipped ? '' : ' la această deplasare' }}?
         </p>
-        <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <UButton
-            color="neutral"
-            variant="outline"
-            label="Nu încă – finalizează fără fișe"
-            :loading="loading === 'without'"
-            :disabled="loading !== null && loading !== 'without'"
-            @click="finish(false)"
-          />
+        <div class="mt-4 flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
           <UButton
             icon="i-lucide-clipboard-check"
             label="Da, fișele sunt completate"
+            color="success"
+            size="xl"
+            class="justify-center max-sm:py-3.5"
             :loading="loading === 'with'"
             :disabled="loading !== null && loading !== 'with'"
             @click="finish(true)"
+          />
+          <UButton
+            color="neutral"
+            variant="outline"
+            label="Nu încă, le confirm mai târziu"
+            size="xl"
+            class="justify-center max-sm:py-3.5"
+            :loading="loading === 'without'"
+            :disabled="loading !== null && loading !== 'without'"
+            @click="finish(false)"
           />
         </div>
       </template>

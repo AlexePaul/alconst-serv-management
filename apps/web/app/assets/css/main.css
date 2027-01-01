@@ -1,36 +1,119 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/sofia-sans";
+@import "@fontsource-variable/sofia-sans-semi-condensed";
 
+/*
+ * Limbajul vizual vine din semnalizarea de securitate (SR EN ISO 7010), pe care utilizatorii o
+ * cunosc deja din meserie. Fiecare culoare înseamnă un singur lucru, peste tot în aplicație:
+ *   roșu = restant · galben = atenție · albastru (bleumarinul firmei) = de făcut · verde = făcut
+ */
 @theme static {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Sofia Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Titluri, denumiri de clienți, ore: varianta îngustă, ca numele lungi să încapă pe telefon. */
+  --font-display: 'Sofia Sans Semi Condensed Variable', 'Sofia Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
   /* Paleta firmei, construită în jurul bleumarinului din logo (#344881 = brand-600). */
   --color-brand-50: #f2f4fa;
   --color-brand-100: #e3e7f3;
   --color-brand-200: #c9d1e7;
   --color-brand-300: #a3b0d4;
-  --color-brand-400: #7488bd;
+  --color-brand-400: #8c9fd3;
   --color-brand-500: #4a61a3;
   --color-brand-600: #344881;
   --color-brand-700: #2c3d6d;
   --color-brand-800: #26345a;
   --color-brand-900: #202b49;
   --color-brand-950: #141b2f;
+
+  --color-sign-red-50: #fdf1f1;
+  --color-sign-red-100: #fbdfe0;
+  --color-sign-red-200: #f6c0c3;
+  --color-sign-red-300: #ee9297;
+  --color-sign-red-400: #f2757c;
+  --color-sign-red-500: #c31f2b;
+  --color-sign-red-600: #a81823;
+  --color-sign-red-700: #8a151e;
+  --color-sign-red-800: #70161d;
+  --color-sign-red-900: #5b171c;
+  --color-sign-red-950: #33090c;
+
+  --color-sign-yellow-50: #fff9e8;
+  --color-sign-yellow-100: #ffefc2;
+  --color-sign-yellow-200: #ffe08a;
+  --color-sign-yellow-300: #ffcf52;
+  --color-sign-yellow-400: #f9b824;
+  --color-sign-yellow-500: #f0a500;
+  --color-sign-yellow-600: #b87a00;
+  --color-sign-yellow-700: #855700;
+  --color-sign-yellow-800: #6b4705;
+  --color-sign-yellow-900: #573b0a;
+  --color-sign-yellow-950: #332001;
+
+  --color-sign-green-50: #edf8f2;
+  --color-sign-green-100: #d5eee0;
+  --color-sign-green-200: #addec5;
+  --color-sign-green-300: #79c7a2;
+  --color-sign-green-400: #4bb585;
+  --color-sign-green-500: #17784b;
+  --color-sign-green-600: #12653e;
+  --color-sign-green-700: #105134;
+  --color-sign-green-800: #10412b;
+  --color-sign-green-900: #0e3525;
+  --color-sign-green-950: #061e14;
 }
 
-/* În tema luminoasă, culoarea principală este exact bleumarinul din logo. */
 :root {
+  /* În tema luminoasă, culoarea principală este exact bleumarinul din logo. */
   --ui-primary: var(--ui-color-primary-600);
+  /* Galbenul pur nu se citește ca text pe alb. */
+  --ui-warning: var(--ui-color-warning-700);
+  --ui-text-muted: var(--ui-color-neutral-600);
+  --ui-text-dimmed: var(--ui-color-neutral-500);
+  --ui-radius: 0.3rem;
+  --ui-header-height: 3.5rem;
+  /* Fundalul paginii; listele și ferestrele stau pe el, în alb. Aceeași culoare în app.vue. */
+  --app-ground: #e9edf5;
+  --app-tabbar: 4rem;
 }
 .dark {
   --ui-primary: var(--ui-color-primary-400);
+  --ui-warning: var(--ui-color-warning-400);
+  --ui-text-muted: var(--ui-color-neutral-400);
+  --ui-text-dimmed: var(--ui-color-neutral-400);
+  --ui-bg: #171f35;
+  --ui-bg-elevated: #222c47;
+  --ui-bg-accented: #32405f;
+  --ui-border: #2a3553;
+  --ui-border-accented: #465478;
+  --app-ground: #0d1322;
 }
 
-/* Pe iPhone, când aplicația rulează ca PWA, conținutul nu trebuie să intre sub zonele sistemului. */
+html {
+  background: var(--app-ground);
+}
+
+/* Aplicație, nu pagină web: fără „cauciuc” la marginile ecranului, fără meniu la apăsare lungă. */
 body {
-  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--app-ground);
+  overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
+}
+a,
+button {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+nav,
+button {
+  user-select: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  text-wrap: balance;
 }
 
 /* iOS mărește automat pagina la focus dacă textul din câmpuri este sub 16px. */
@@ -39,5 +122,91 @@ body {
   select,
   textarea {
     font-size: 16px !important;
+  }
+}
+
+/*
+ * Pe telefon, ferestrele urcă de jos și ocupă toată lățimea, ca în aplicațiile obișnuite: butoanele
+ * ajung sub degetul mare. Clasa este pusă pe toate ferestrele din app.config.ts.
+ */
+@media (max-width: 639px) {
+  .app-modal {
+    inset: auto 0 0 0;
+    translate: none;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 0.75rem);
+    border-radius: 1.25rem 1.25rem 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .app-modal[data-state='open'] {
+    animation: sheet-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .app-modal[data-state='closed'] {
+    animation: sheet-out 180ms ease-in;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* Bifa: confirmarea vizibilă a unui lucru terminat. */
+@keyframes stamp {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+}
+.stamp {
+  animation: stamp 260ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Ferestrele (adăugate la sfârșitul paginii) stau mereu deasupra barei de navigare. */
+#__nuxt {
+  isolation: isolate;
+}
+
+/* Indicatorul de la „trage pentru actualizare” (plugins/pull-refresh.client.ts). */
+.pull-refresh {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) - 2.5rem);
+  left: 50%;
+  z-index: 20;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  border: 4px solid var(--ui-bg);
+  background: conic-gradient(var(--ui-primary) 75%, transparent 0) content-box, var(--ui-bg);
+  mask: radial-gradient(circle, transparent 0.45rem, #000 0.5rem);
+  opacity: 0;
+  pointer-events: none;
+}
+.pull-refresh.is-refreshing {
+  animation: pull-spin 700ms linear infinite;
+}
+@keyframes pull-spin {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: 360deg;
   }
 }

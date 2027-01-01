@@ -112,7 +112,7 @@ Erorile de validare sunt returnate pe câmpuri și apar sub câmpul corespunzăt
 
 ### Fără resurse externe în frontend
 
-Fontul (Inter) și iconițele (Lucide) sunt incluse în build. Aplicația nu face nicio cerere către
+Fontul (Sofia Sans) și iconițele (Lucide) sunt incluse în build. Aplicația nu face nicio cerere către
 servicii terțe (Google Fonts, API-ul Iconify etc.) – verificat automat în browser. Asta contează
 pentru confidențialitate și permite o politică CSP strictă (`connect-src 'self'`).
 

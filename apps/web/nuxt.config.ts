@@ -38,6 +38,19 @@ const securityHeaders = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
   'X-Robots-Tag': 'noindex, nofollow'
 }
+/**
+ * Ecranul afișat de iPhone cât pornește aplicația instalată; fără el apare o pagină albă.
+ * iOS cere câte o imagine cu dimensiunea exactă a ecranului (public/splash).
+ */
+const appleSplashLinks = ([
+  [375, 667, 2], [375, 812, 3], [390, 844, 3], [393, 852, 3], [402, 874, 3], [414, 896, 2],
+  [414, 896, 3], [420, 912, 3], [428, 926, 3], [430, 932, 3], [440, 956, 3]
+] as const).map(([width, height, ratio]) => ({
+  rel: 'apple-touch-startup-image' as const,
+  media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)`,
+  href: `/splash/${width * ratio}x${height * ratio}.png`
+}))
+
 const isProductionBuild = process.env.NODE_ENV === 'production'
 
 export default defineNuxtConfig({
@@ -67,7 +80,8 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32.png' },
-        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' }
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+        ...appleSplashLinks
       ]
     }
   },
@@ -138,13 +152,19 @@ export default defineNuxtConfig({
       scope: '/',
       display: 'standalone',
       orientation: 'any',
-      background_color: '#ffffff',
+      background_color: '#344881',
       theme_color: '#344881',
       categories: ['business', 'productivity'],
       icons: [
         { src: '/pwa-192.png', sizes: '192x192', type: 'image/png' },
         { src: '/pwa-512.png', sizes: '512x512', type: 'image/png' },
         { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+      ],
+      // Android le arată în fereastra de instalare, ca într-un magazin de aplicații.
+      screenshots: [
+        { src: '/screenshots/azi.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Traseul de azi' },
+        { src: '/screenshots/deplasare.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Fișa unei deplasări' },
+        { src: '/screenshots/calendar.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Calendarul' }
       ],
       // Apăsarea lungă pe iconiță (Android) duce direct la paginile folosite des.
       shortcuts: [
@@ -160,6 +180,8 @@ export default defineNuxtConfig({
       globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
       navigateFallback: '/',
       navigateFallbackDenylist: [/^\/api\//],
+      // Ecranele de pornire și capturile din fereastra de instalare nu sunt folosite de aplicație.
+      globIgnores: ['splash/**', 'screenshots/**'],
       cleanupOutdatedCaches: true,
       // Afișarea notificărilor pe telefon (Web Push) și deschiderea lor: public/push-sw.js.
       importScripts: ['/push-sw.js']

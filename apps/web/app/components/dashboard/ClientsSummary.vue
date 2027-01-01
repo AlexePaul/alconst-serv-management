@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { ClientsSummaryDto } from '@alconst/shared'
-import { NuxtLink } from '#components'
 
 /**
  * Cifrele-cheie despre clienți și contractele care au nevoie de atenție.
@@ -14,12 +13,11 @@ const { data, status, error, refresh } = useLazyAsyncData(
 )
 
 const stats = computed(() => [
-  { label: 'Clienți activi', value: String(data.value?.activeClients ?? 0), icon: 'i-lucide-building-2', to: '/clienti' },
-  { label: 'Angajați la clienți', value: String(data.value?.totalEmployees ?? 0), icon: 'i-lucide-users-round', hint: 'Suma angajaților declarați ai clienților activi' },
+  { label: 'Clienți activi', value: String(data.value?.activeClients ?? 0) },
+  { label: 'Angajați la clienți', value: String(data.value?.totalEmployees ?? 0), hint: 'Suma angajaților declarați ai clienților activi' },
   {
     label: 'Venit lunar estimat',
     value: data.value ? formatMoney(data.value.monthlyEstimate) : '—',
-    icon: 'i-lucide-banknote',
     hint: 'Din tarifele recurente ale contractelor active'
   }
 ])
@@ -37,28 +35,24 @@ const stats = computed(() => [
       :actions="[{ label: 'Încearcă din nou', color: 'error', variant: 'outline', onClick: () => { refresh() } }]"
     />
 
-    <div v-else class="grid gap-4 sm:grid-cols-3">
-      <component
-        :is="stat.to ? NuxtLink : 'div'"
+    <dl v-else class="divide-y divide-default overflow-hidden rounded-xl bg-default sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div
         v-for="stat in stats"
         :key="stat.label"
-        :to="stat.to"
-        class="rounded-lg border border-default bg-default p-4 sm:p-5"
-        :class="stat.to ? 'transition-colors hover:border-accented hover:bg-elevated/40' : ''"
+        class="flex items-baseline justify-between gap-4 px-4 py-3.5 sm:block sm:px-5 sm:py-4"
+        :title="stat.hint"
       >
-        <div class="flex items-center gap-2 text-sm text-muted">
-          <UIcon :name="stat.icon" class="size-4" />
+        <dt class="text-muted">
           {{ stat.label }}
-        </div>
-        <USkeleton v-if="status === 'pending' && !data" class="mt-2 h-8 w-24" />
-        <p v-else class="mt-1 text-2xl font-semibold text-highlighted">
-          {{ stat.value }}
-        </p>
-        <p v-if="stat.hint" class="mt-1 text-xs text-muted">
-          {{ stat.hint }}
-        </p>
-      </component>
-    </div>
+        </dt>
+        <dd class="font-display text-xl font-bold text-highlighted tabular-nums sm:text-3xl">
+          <USkeleton v-if="status === 'pending' && !data" class="h-7 w-16" />
+          <template v-else>
+            {{ stat.value }}
+          </template>
+        </dd>
+      </div>
+    </dl>
 
     <UCard v-if="data?.expiringContracts.length" :ui="{ body: 'p-0 sm:p-0' }">
       <template #header>
@@ -86,8 +80,8 @@ const stats = computed(() => [
                 {{ contract.clientName }}
               </p>
               <p class="text-sm text-muted">
-                {{ contract.number ? `Contract nr. ${contract.number}` : 'Contract fără număr' }}
-                · {{ formatDate(contract.endDate) }}
+                {{ contract.number ? `Contract nr. ${contract.number}` : 'Contract fără număr' }},
+                {{ formatDate(contract.endDate) }}
               </p>
             </div>
             <UBadge

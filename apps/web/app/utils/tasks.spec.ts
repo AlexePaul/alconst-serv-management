@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeHistoryChange, groupTasks, recurrencePresetFor, taskDueInfo, taskPeriodLabel } from './tasks'
+import { daySummary, describeHistoryChange, formatDayLabel, groupTasks, recurrencePresetFor, sortByTime, taskDueInfo, taskHeading, taskPeriodLabel } from './tasks'
 
 const today = '2026-11-10'
 
@@ -84,5 +84,28 @@ describe('describeHistoryChange', () => {
     expect(describeHistoryChange({ field: 'dueDate', from: '2026-11-10', to: '2026-11-13' }, labels)).toBe('termenul: 10 nov. 2026 → 13 nov. 2026')
     expect(describeHistoryChange({ field: 'assignee', from: null, to: 'Ana Pop' }, labels)).toBe('responsabilul: — → Ana Pop')
     expect(describeHistoryChange({ field: 'notes', from: null, to: null }, labels)).toBe('observațiile')
+  })
+})
+
+describe('ziua de lucru', () => {
+  const visit = (startTime: string | null, status: 'TODO' | 'DONE' = 'TODO') => ({ kind: 'VISIT' as const, status, startTime })
+
+  it('rezumă ce a rămas de făcut', () => {
+    expect(daySummary([])).toBe('Nimic planificat pentru azi.')
+    expect(daySummary([visit('12:00'), visit('09:30'), { kind: 'GENERAL', status: 'TODO', startTime: null }]))
+      .toBe('Ai 2 deplasări și o activitate. Prima la 09:30.')
+    expect(daySummary([visit('09:30', 'DONE'), visit('12:00')])).toBe('Mai ai o deplasare. Următoarea la 12:00.')
+    expect(daySummary([visit('09:30', 'DONE')])).toBe('Ai terminat tot ce era pentru azi.')
+  })
+
+  it('pune întâi opririle cu oră', () => {
+    expect(sortByTime([visit(null), visit('15:00'), visit('09:30')]).map(task => task.startTime)).toEqual(['09:30', '15:00', null])
+  })
+
+  it('numește zilele apropiate și deplasările după client', () => {
+    expect(formatDayLabel('2026-11-11', today)).toBe('mâine')
+    expect(formatDayLabel('2026-11-13', today)).toBe('vineri, 13 noiembrie')
+    expect(taskHeading({ kind: 'VISIT', title: 'Deplasare', client: { name: 'Brutăria Dorna' } })).toBe('Brutăria Dorna')
+    expect(taskHeading({ kind: 'GENERAL', title: 'Trimite oferta', client: { name: 'Brutăria Dorna' } })).toBe('Trimite oferta')
   })
 })

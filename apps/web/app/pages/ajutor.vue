@@ -6,7 +6,7 @@ const steps = [
   {
     icon: 'i-lucide-building-2',
     title: '1. Adaugă clienții',
-    text: 'La „Clienți” apeși „Adaugă client”. Ajung numele și CUI-ul. Tot acolo spui cât de des mergi la el – lunar, la 3 luni – și în ce luni.',
+    text: 'Apeși „+”, apoi „Client nou”. Ajung numele și CUI-ul. Tot acolo spui cât de des mergi la el – lunar, la 3 luni – și în ce luni.',
     to: '/clienti?nou=1',
     action: 'Adaugă un client'
   },
@@ -20,7 +20,7 @@ const steps = [
   {
     icon: 'i-lucide-circle-check-big',
     title: '3. Bifează când ai fost',
-    text: 'Apeși cerculețul din stânga. Aplicația te întreabă câți angajați are acum clientul și dacă ai completat fișele. Dacă luna trecută a rămas nebifată, o poți bifa odată cu aceasta.'
+    text: 'Pe pagina „Azi” apeși „Am făcut deplasarea” sau cerculețul din stânga, în orice listă. Aplicația te întreabă câți angajați are acum clientul și dacă ai completat fișele. Dacă luna trecută a rămas nebifată, o poți bifa odată cu aceasta.'
   },
   {
     icon: 'i-lucide-calendar-days',
@@ -41,7 +41,7 @@ const steps = [
 const questions = [
   {
     q: 'Am vorbit cu clientul și am stabilit ziua. Unde notez?',
-    a: 'Sub fiecare deplasare este butonul „Am confirmat cu clientul”. Apasă-l după ce ați stabilit ziua; dacă muți apoi data sau ora, confirmarea se șterge și o notezi din nou. Numerele de telefon sunt în pagina clientului, la „Contacte”.'
+    a: 'Atinge deplasarea și pornește „Confirmat cu clientul” după ce ați stabilit ziua; dacă muți apoi data sau ora, confirmarea se șterge și o notezi din nou. Din același loc poți suna clientul, porni navigarea sau muta ziua.'
   },
   {
     q: 'Am greșit ceva. Pot strica datele?',

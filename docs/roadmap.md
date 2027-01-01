@@ -114,6 +114,23 @@ Angajații folosesc aplicația mai ales de pe telefon.
 De verificat pe telefoane reale, pe stage: instalarea și notificările pe iPhone (iOS 16.4+) și pe
 Android; în emulare au fost verificate afișarea notificării, linkul ei și instrucțiunile.
 
+### Aplicație de teren (ianuarie 2027) ✅
+
+Scop: cine pleacă pe teren să nu aibă nevoie de formular ca să afle unde merge și să bifeze.
+
+- [x] Pagina „Azi”: traseul zilei în ordinea orelor; oprirea curentă are „Sună”, „Navighează” și
+      „Am făcut deplasarea”
+- [x] Fișa activității: se deschide la atingere, cu apel, navigare, confirmare și mutarea zilei;
+      formularul complet rămâne la „Modifică”
+- [x] Butonul „+” din bara de jos: deplasare, altă activitate, client, coleg
+- [x] Deplasare nouă din trei câmpuri (client, zi, oră); restul la „Mai multe detalii”
+- [x] Culorile semnalizării de securitate, cu un singur înțeles: roșu restant, galben atenție,
+      bleumarin de făcut, verde făcut
+- [x] Ecran de pornire pe iPhone și Android, ferestre care urcă de jos, „trage pentru actualizare”,
+      capturi în fereastra de instalare de pe Android
+
+„Navighează” deschide aplicația de hărți a telefonului cu adresa clientului, doar la apăsare.
+
 ### Amânat: confirmarea deplasărilor prin email
 
 Hotărât pe 12 noiembrie 2026: deocamdată confirmarea rămâne manuală (angajatul vorbește cu
